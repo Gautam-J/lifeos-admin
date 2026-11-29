@@ -14,7 +14,9 @@ export default function Upcoming() {
   const today = todayIST(new Date())
   const days = new Map<string, Todo[]>()
   for (const t of rows ?? []) {
-    const day = t.start_on ?? t.due_on
+    // The open card stays under the day it had when it opened, also when a When change moves or removes the date.
+    const was = t.id === keep.open && keep.opened ? keep.opened : t
+    const day = was.start_on ?? was.due_on
     if (day) days.set(day, [...(days.get(day) ?? []), t]) // without a date (a When → Clear) it has left Upcoming
   }
   return (

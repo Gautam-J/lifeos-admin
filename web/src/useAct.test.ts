@@ -228,9 +228,10 @@ describe('the open card', () => {
     const keep = newKeep(() => {})
     keep.shown = [todo(1), todo(2), todo(3)]
     keep.setOpen(2)
-    expect(keep.open).toBe(2)
+    expect([keep.open, keep.opened]).toEqual([2, todo(2)]) // opened: the row as it was, for Upcoming's day
     expect(ids(keep, [todo(1), todo(3)])).toEqual([1, 2, 3]) // moved to tomorrow, refetched
     keep.setOpen(null)
+    expect([keep.open, keep.opened]).toEqual([null, null])
     expect(ids(keep, [todo(1), todo(3)])).toEqual([1, 3])
   })
 

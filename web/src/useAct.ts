@@ -10,12 +10,15 @@ import type { Action, Todo } from './types'
 // struck through, until the list is left, though the refetched list no
 // longer holds it. index is its place among the rows shown.
 export type Kept = Map<number, { todo: Todo; index: number }>
-// open: the to-do whose card is open on the screen, one at a time.
+// open: the to-do whose card is open on the screen, one at a time; opened:
+// its row as it was when the card opened (Upcoming keeps the card under
+// that day until it closes).
 export type Keep = {
   shown: Todo[]
   kept: Kept
   set(id: number, k: { todo: Todo; index: number } | undefined): void
   open: number | null
+  opened: Todo | null
   setOpen(id: number | null): void
 }
 const KeepContext = createContext<Keep | null>(null)
@@ -34,6 +37,7 @@ export function newKeep(render: () => void): Keep {
       render()
     },
     open: null,
+    opened: null,
     // The open card's row stays while the card is open, also when a change
     // (a When, a Move, a refetch) takes it off the list; on close it goes,
     // unless it is ticked, as a row ticked in the list stays.
@@ -43,6 +47,7 @@ export function newKeep(render: () => void): Keep {
       const index = keep.shown.findIndex((t) => t.id === id)
       if (id !== null && index >= 0 && !kept.has(id)) kept.set(id, { todo: keep.shown[index], index })
       keep.open = id
+      keep.opened = index >= 0 ? keep.shown[index] : null
       render()
     },
   }
