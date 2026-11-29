@@ -200,7 +200,7 @@ values ('https://x.com/grok/status/2126213620950335719?a=cjuOkzxaat38e6HRO9A&s=4
 **R6. Journal Log line.**
 1. **Find the day:** `list_documents` with `query: "\"2026-11-28 Sat\""` (the title in quotes) and the Journal `collectionId`. Keep the result only when its title is exactly the day's title; its `breadcrumb` is `Journal › 2026 › 2026-11 November`. Do the same for the month (`"2026-11 November"`) and the year. Do not page through `list_collection_documents`: the tree has 1,300+ pages.
 2. **Missing:** create it, parent first: `create_document` with the Journal `collectionId` and `parentDocumentId` (the month for a day, the year for a month). A new day page gets only the sections you fill, e.g. `## Log\n\n- 21:15 …`. Before a later patch on it, `fetch` it again.
-3. **The day exists:** `fetch` it. Copy `findText` exactly as `fetch` returns the line.
+3. **The day exists:** `fetch` it. Copy `findText` exactly as `fetch` returns the line. `fetch` returns every bullet as `* `, also lines written with `- `, so never take `findText` from your own earlier `text`.
    - **It has `## Log`:** `update_document` with `editMode: "patch"`. Set `findText` to the last line under `## Log`, and `text` to that line + `\n- HH:MM …`.
    - **It has no `## Log`:** `update_document` with `editMode: "append"` and `text` `\n## Log\n\n- HH:MM …`.
    - **Another section** (e.g. `## Things I learned today`): it exists → patch after its last line. It does not exist → patch the first heading that comes after it in the section order, with `text` = `## <Section>\n\n- …\n\n` + that heading. No later heading → append.
