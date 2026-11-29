@@ -6,7 +6,7 @@
 #
 # The live server (container supabase-db, port 5432) is only read, with
 # pg_dump. Nothing here reads deploy/.env: the database URL is set below, and
-# the Go commands refuse port 5432 anyway. The container is removed on exit.
+# the Go commands refuse the live ports anyway. The container is removed on exit.
 set -euo pipefail
 
 SQLITE=${1:?usage: scripts/dryrun.sh <copy of Things main.sqlite>}
@@ -66,67 +66,53 @@ unexpected=$(grep 'ERROR:' "$WORK/restore.err" | grep -vE 'role "(grafana_reader
 [ -z "$unexpected" ] || { printf '%s\n' "$unexpected" >&2; die "unexpected errors while restoring"; }
 printf 'restore errors, all expected (missing roles): %s\n' "$(grep -c 'ERROR:' "$WORK/restore.err" || true)"
 
-# A snapshot of the copy to compare with after 3x Down, and the checklist
-# normalised for R12 (done_at has up to 7 decimals and comes back rounded to
-# the microsecond, so both sides round to 6).
-sql <<'SQL' >/dev/null
-create schema dryrun;
-create function dryrun.norm(c jsonb) returns jsonb language sql immutable as $$
-  select coalesce(jsonb_agg(
-    jsonb_set(e.item, '{done_at}', case when jsonb_typeof(e.item->'done_at') = 'number'
-      then to_jsonb(trim_scale(round((e.item->>'done_at')::numeric, 6))) else 'null'::jsonb end)
-    order by e.pos), '[]'::jsonb)
-  from jsonb_array_elements(c) with ordinality as e(item, pos) $$;
-create table dryrun.snap as select * from public.todos;
-SQL
+# The marker that migrate and backfill-things look for: without schema dryrun
+# in the database they refuse to write, whatever the port.
+sql -c 'create schema dryrun' >/dev/null
+
+# The checks are read-only and the same ones as for the live switch.
+export LIFEOS_CHECK_DATABASE_URL=$DRYRUN_URL
+CHECKS=$ROOT/scripts/checks.sh
 
 say "before"
-B_TODOS=$(sql -c 'select count(*) from todos')
-B_ITEMS=$(sql -c 'select coalesce(sum(jsonb_array_length(checklist)), 0) from todos')
-B_ITEMS_TODOS=$(sql -c 'select count(*) from todos where jsonb_array_length(checklist) > 0')
-B_BOTH=$(sql -c 'select count(*) from todos where area_id is not null and project_id is not null')
-printf 'todos %s | checklist items %s in %s to-dos | both links %s\n' "$B_TODOS" "$B_ITEMS" "$B_ITEMS_TODOS" "$B_BOTH"
+"$CHECKS" before "$WORK/snap"
 
 say "migrate up"
 lifeos migrate
+
 say "things export"
 python3 -I "$ROOT/scripts/things_export.py" "$SQLITE" > "$WORK/things.csv"
-printf 'csv rows: %s\n' "$(($(wc -l < "$WORK/things.csv") - 1))"
-say "backfill"
-lifeos backfill-things "$WORK/things.csv"
-say "backfill again (must give the same numbers)"
-lifeos backfill-things "$WORK/things.csv"
+CSV_ROWS=$(($(wc -l < "$WORK/things.csv") - 1))
+printf 'csv rows: %s\n' "$CSV_ROWS"
 
-say "after up + backfill"
-expect "todos unchanged" "$(sql -c 'select count(*) from todos')" "$B_TODOS"
-expect "checklist_items = items before" "$(sql -c 'select count(*) from checklist_items')" "$B_ITEMS"
-expect "to-dos with checklist items" "$(sql -c 'select count(distinct todo_id) from checklist_items')" "$B_ITEMS_TODOS"
-expect "area_fix_20261129 rows = both links before" "$(sql -c 'select count(*) from lifeos_admin.area_fix_20261129')" "$B_BOTH"
-expect "rows with both links" "$(sql -c 'select count(*) from todos where area_id is not null and project_id is not null')" 0
-expect "updated_at unchanged on every to-do" "$(sql -c 'select count(*) from dryrun.snap s join todos t using (id) where s.updated_at is distinct from t.updated_at')" 0
-expect "checklist_items.done_at between 2015 and now" "$(sql -c "select count(*) from checklist_items where done_at is not null and (done_at < '2015-01-01' or done_at > now())")" 0
-printf 'checklist_items with done_at: %s of %s\n' "$(sql -c 'select count(*) from checklist_items where done_at is not null')" "$B_ITEMS"
-echo "v_today rows: $(sql -c 'select count(*) from v_today')"
-echo "things to-dos with no CSV row (stay inbox, no sort_order): $(sql -c "select count(*) from todos where source = 'things' and sort_order is null")"
-echo "open untrashed Things to-dos by list, repeat templates left out (spec: 51 / 674+13 / 63-13):"
-sql -F ' ' -c "select list, count(*) from todos where source = 'things' and status = 'open' and not trashed and repeat_rule is null group by list order by list"
-echo "same, repeat templates included:"
-sql -F ' ' -c "select list, count(*) from todos where source = 'things' and status = 'open' and not trashed group by list order by list"
-echo "scheduled (anytime with start_on after today in IST): $(sql -c "select count(*) from todos where source = 'things' and status = 'open' and not trashed and repeat_rule is null and list = 'anytime' and start_on > (now() at time zone 'Asia/Kolkata')::date")"
-echo "all to-dos by source and list:"
-sql -F ' ' -c 'select source, list, count(*) from todos group by 1, 2 order by 1, 2'
+fingerprint() { sql -c "select md5(string_agg(id || '/' || list || '/' || coalesce(sort_order::text, '-') || '/' || updated_at::text, ',' order by id)) from todos"; }
+runs() { sql -c 'select count(*) from lifeos_admin.backfill_runs'; }
+
+say "backfill, run 1"
+RUN1=$(lifeos backfill-things "$WORK/things.csv")
+printf '%s\n' "$RUN1"
+FP1=$(fingerprint)
+expect "Matched = rows of the CSV" "$(sed -n 's/.*Matched:\([0-9]*\).*/\1/p' <<<"$RUN1")" "$CSV_ROWS"
+expect "backfill_runs rows" "$(runs)" 1
+
+say "backfill, run 2 (must be refused and change nothing)"
+if RUN2=$(lifeos backfill-things "$WORK/things.csv" 2>&1); then die "run 2 did not fail"; fi
+printf '%s\n' "$RUN2"
+grep -q -- '--again' <<<"$RUN2" || die "run 2 did not say --again"
+expect "to-dos unchanged by the refused run" "$(fingerprint)" "$FP1"
+expect "backfill_runs rows" "$(runs)" 1
+
+say "backfill, run 3 with --again (same result as run 1)"
+RUN3=$(lifeos backfill-things --again "$WORK/things.csv")
+printf '%s\n' "$RUN3"
+expect "run 3 = run 1" "$RUN3" "$RUN1"
+expect "to-dos unchanged by run 3" "$(fingerprint)" "$FP1"
+expect "backfill_runs rows" "$(runs)" 2
+
+"$CHECKS" after --csv "$WORK/things.csv" "$WORK/snap"
 
 say "migrate down x3"
 for _ in 1 2 3; do lifeos migrate down; done
-say "after 3x down"
-expect "todos unchanged" "$(sql -c 'select count(*) from todos')" "$B_TODOS"
-expect "checklist items in JSON" "$(sql -c 'select coalesce(sum(jsonb_array_length(checklist)), 0) from todos')" "$B_ITEMS"
-expect "to-dos with checklist JSON" "$(sql -c 'select count(*) from todos where jsonb_array_length(checklist) > 0')" "$B_ITEMS_TODOS"
-expect "rows with both links (area ids back)" "$(sql -c 'select count(*) from todos where area_id is not null and project_id is not null')" "$B_BOTH"
-expect "checklist_items table gone" "$(sql -c "select to_regclass('public.checklist_items') is null")" t
-expect "migrations left applied (00001)" "$(sql -c 'select count(*) from lifeos_admin.goose_db_version where is_applied and version_id > 0')" 1
-expect "other columns identical to the copy (all rows)" "$(sql -c "select count(*) from dryrun.snap s join todos t using (id) where to_jsonb(s) - 'checklist' is distinct from to_jsonb(t) - 'checklist'")" 0
-expect "checklist JSON equal, done_at rounded to 6 (R12)" "$(sql -c 'select count(*) from dryrun.snap s join todos t using (id) where dryrun.norm(s.checklist) is distinct from dryrun.norm(t.checklist)')" 0
-echo "info: checklist md5 differs in raw form (done_at beyond 6 decimals): $(sql -c 'select count(*) from dryrun.snap s join todos t using (id) where md5(s.checklist::text) <> md5(t.checklist::text)')"
+"$CHECKS" after --down "$WORK/snap"
 
 say "DRY RUN PASSED"
