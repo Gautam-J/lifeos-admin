@@ -15,6 +15,11 @@ Design: `docs/superpowers/specs/2026-11-29-lifeos-admin-design.md`.
   `CF_ACCESS_TEAM`, `LIFEOS_AUD` and `LIFEOS_NTFY_TOKEN` in the environment.
 - `make migrate` applies the migrations to `LIFEOS_MIGRATE_DATABASE_URL`.
 - `make install` copies the binary to `/usr/local/bin/lifeos-admin`.
+- `make e2e-server` serves the app on `127.0.0.1:8601` over a fresh test
+  database with made-up data, and writes a token to `e2e/.token`. Run
+  `make web` first after a change to `web/`. With it running, in `e2e/`
+  (one time: `npm ci`), `npx playwright test` runs the browser tests at an
+  iPhone 15 viewport in Chromium.
 
 ## First deploy
 

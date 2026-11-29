@@ -14,7 +14,7 @@ ARGS ?=
 SQLC_VERSION = 1.31.1
 SQLC = $(shell go env GOPATH)/bin/sqlc
 
-.PHONY: tools generate web web-dist build test migrate run install
+.PHONY: tools generate web web-dist build test migrate run install e2e-server
 
 # Installs the code generator that is not a Go module of this repo.
 tools:
@@ -53,3 +53,10 @@ test: generate web-dist
 	go vet ./...
 	go test $(PKG) $(ARGS)
 	npm --prefix web run test -- --run
+
+# Serves the app over a fresh, seeded test database on 127.0.0.1:8601 until
+# Ctrl-C, and writes a token for it to e2e/.token (e2e/server is a test, so
+# the token signer stays out of the binary). Uses the web/dist that exists.
+e2e-server: generate web-dist
+	go test -c -tags e2e -o bin/e2e-server ./e2e/server
+	cd e2e/server && ../../bin/e2e-server -test.run TestServe -test.timeout 0 -test.v
