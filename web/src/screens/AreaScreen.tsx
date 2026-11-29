@@ -17,6 +17,7 @@ export default function AreaScreen({ id }: { id: number }) {
     <Screen
       title={data ? `${data.area.emoji} ${data.area.name}`.trim() : ''}
       icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
+      target={{ kind: 'area', id }}
     >
       <KeepProvider value={keep}>
         <div className="mt-5">

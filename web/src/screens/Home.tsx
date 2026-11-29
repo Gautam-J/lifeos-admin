@@ -105,8 +105,8 @@ export default function Home() {
         )
       })}
 
-      {/* shortcut: opens the Inbox; Task 13 opens the new to-do card there. */}
-      <AddButton onClick={() => navigate('/inbox')} className="min-[900px]:hidden" />
+      {/* + on Home adds to the Inbox, as in Things: it opens the Inbox with the new to-do card */}
+      <AddButton onClick={() => navigate('/inbox', { state: { add: true } })} className="min-[900px]:hidden" />
     </div>
   )
 }

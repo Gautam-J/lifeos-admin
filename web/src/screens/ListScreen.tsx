@@ -23,7 +23,11 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
   }
   const [rows, keep] = useKeep(data, name === 'trash')
   return (
-    <Screen title={LIST_TITLES[name]} icon={<ListIcon name={name} size={28} />}>
+    <Screen
+      title={LIST_TITLES[name]}
+      icon={<ListIcon name={name} size={28} />}
+      target={name === 'logbook' || name === 'trash' ? undefined : { kind: name }}
+    >
       <div className="mt-5">
         <KeepProvider value={keep}>{rows && <TodoList todos={rows} />}</KeepProvider>
       </div>
