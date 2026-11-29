@@ -1,7 +1,7 @@
 # Reads the password of the test server from deploy/.env, which is not in git.
 -include deploy/.env
 # A recipe sees only exported variables: migrate and run need these.
-export LIFEOS_DATABASE_URL LIFEOS_MIGRATE_DATABASE_URL CF_ACCESS_TEAM LIFEOS_AUD
+export LIFEOS_DATABASE_URL LIFEOS_MIGRATE_DATABASE_URL CF_ACCESS_TEAM LIFEOS_AUD LIFEOS_NTFY_TOKEN
 # Tests create and drop their own databases on the server postgres-test of
 # pi-infra (port 5433). Its data is in memory, not on the SD card, and it
 # is not the server that holds the real data.
@@ -40,7 +40,7 @@ build: web generate
 migrate: build
 	bin/lifeos-admin migrate
 
-# Reads LIFEOS_DATABASE_URL, CF_ACCESS_TEAM and LIFEOS_AUD from the environment.
+# Reads LIFEOS_DATABASE_URL, CF_ACCESS_TEAM, LIFEOS_AUD and LIFEOS_NTFY_TOKEN from the environment.
 run: build
 	bin/lifeos-admin serve
 

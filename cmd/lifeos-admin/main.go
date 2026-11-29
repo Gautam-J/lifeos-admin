@@ -21,6 +21,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/reminders"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 	"github.com/Gautam-J/lifeos-admin/internal/web"
 	"github.com/Gautam-J/lifeos-admin/migrations"
@@ -76,12 +77,23 @@ func requireEnv(getenv func(string) string, names ...string) ([]string, error) {
 	return values, nil
 }
 
+// envOr returns the value of the named variable, or def when it is empty.
+func envOr(name, def string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return def
+}
+
 func serve() error {
-	env, err := requireEnv(os.Getenv, "LIFEOS_DATABASE_URL", "CF_ACCESS_TEAM", "LIFEOS_AUD")
+	env, err := requireEnv(os.Getenv, "LIFEOS_DATABASE_URL", "CF_ACCESS_TEAM", "LIFEOS_AUD", "LIFEOS_NTFY_TOKEN")
 	if err != nil {
 		return err
 	}
-	databaseURL, team, aud := env[0], env[1], env[2]
+	databaseURL, team, aud, ntfyToken := env[0], env[1], env[2], env[3]
+	ntfyURL := envOr("LIFEOS_NTFY_URL", "http://127.0.0.1:2586")
+	ntfyTopic := envOr("LIFEOS_NTFY_TOPIC", "lifeos-reminders")
+	publicURL := envOr("LIFEOS_PUBLIC_URL", "https://lifeos.neoquant.trade")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -99,6 +111,17 @@ func serve() error {
 	listenCtx, stopListen := context.WithCancel(ctx)
 	defer stopListen()
 	go events.Listen(listenCtx, pool, hub)
+	// Deferred after pool.Close, so it runs first: the loop is over before
+	// the pool closes.
+	loopDone := make(chan struct{})
+	go func() {
+		defer close(loopDone)
+		reminders.Run(listenCtx, pool, reminders.NewNtfy(ntfyURL, ntfyTopic, ntfyToken, publicURL), 30*time.Second, time.Now)
+	}()
+	defer func() {
+		stopListen()
+		<-loopDone
+	}()
 	handler := web.NewRouter(web.Deps{
 		Check:  access.NewCheck("https://"+team+".cloudflareaccess.com", aud),
 		Static: webui.Dist(),

@@ -12,7 +12,7 @@ Design: `docs/superpowers/specs/2026-11-29-lifeos-admin-design.md`.
   `deploy/.env` with `TEST_PG_PASSWORD` for the tests that use a database.
 - `make build` builds the web app, then `bin/lifeos-admin`.
 - `make run` serves the app. It needs `LIFEOS_DATABASE_URL`,
-  `CF_ACCESS_TEAM` and `LIFEOS_AUD` in the environment.
+  `CF_ACCESS_TEAM`, `LIFEOS_AUD` and `LIFEOS_NTFY_TOKEN` in the environment.
 - `make migrate` applies the migrations to `LIFEOS_MIGRATE_DATABASE_URL`.
 - `make install` copies the binary to `/usr/local/bin/lifeos-admin`.
 
