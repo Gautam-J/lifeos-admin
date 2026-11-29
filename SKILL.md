@@ -13,7 +13,7 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 - **Outline holds prose** you read: pages. The **Journal** is the timeline of record.
 - **Anything that happened gets a journal Log line on the day it happened**, plus a row for each fact. A row and a journal line are different records, not duplicates. Always write both.
 - **Read before you write.** Find the existing row or page first. Update it; never create a second one.
-- **Never lose history.** Never overwrite a date, rating or status that records an earlier event (see Re-reads).
+- **Never lose history.** Never overwrite a date, rating or status that records an earlier event (see Re-reads: a re-read or re-visit changes no row).
 
 ## The loop (run it for every message)
 
@@ -35,7 +35,7 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 | Did a habit (cold shower, gym, meditation …) | `habit_logs` row for that day | Log line |
 | Needs to do X (by a date) | `todos`: status `open`, `due_on` | none |
 | Did a task | `todos`: the open match becomes `done`, `done_at`; no match → a new `done` row | Log line. A work task also goes under `## Tasks completed` |
-| Rode to / visited a place | `places`: status `visited`, `ride_on`, `km_one_way`, visit in `attrs.visits` | Log line, linked to the place's Wiki page if one exists |
+| Rode to / visited a place | `places`: status `visited`, `ride_on`, `km_one_way` (first visit only; a re-visit changes no row) | Log line, linked to the place's Wiki page if one exists |
 | Planned a ride to a place | `places`: status `planned`, `ride_on` = the planned day | none |
 | Met or talked to someone | none (names stay in the journal) | Log line with the name |
 | Saved a link | `bookmarks`: status `unread` | none |
@@ -58,19 +58,18 @@ Ask **only** when the answer changes what you write and you cannot find it in th
 **Do not ask:**
 - What the data already says. Look it up.
 - Whether to write both the row and the journal. Always both.
-- Whether a re-read gets a new row. It never does (Re-reads below).
+- What to do with a re-read or re-visit. It is a Log line only (Re-reads below).
 - Vehicle, return trip or units. Rides are motorbike rides; `km_one_way` is one way, as he says.
 - Whether to create a row for a companion. Companions go only in the Log line.
 
-### Re-reads (also re-watches and replays)
+### Re-reads, re-watches, replays and re-visits
 
-A re-read is a new read of a `media` row that already has status `done` (or a `finished_on`). Gautam's rule (29 Nov 2026): **update the same row and keep the old read. Do not ask.**
+A re-read is a new read of a `media` row that already has status `done` (or a `finished_on`). A re-visit is a visit to a `places` row that already has status `visited`. Gautam's rule (29 Nov 2026): **the row keeps the FIRST entry's dates. Do not ask.**
 
-1. Move the old read (`started_on`, `finished_on`, `my_rating`, `status`) into `attrs.reads` (R1b).
-2. Write the new read in the main columns.
-3. Never insert a second row for the same work.
-4. **The message says "finished" and no start is on record** (a finished book finished again): do the same. The new read has `started_on` NULL and status `done`.
-5. Say it in the Log line, e.g. `- 21:15 Started re-reading [Atomic Habits](/doc/...) (first read 2021).`
+1. Do not write to Supabase. Do not change the status, the dates or the rating.
+2. Never insert a second row for the same work or place.
+3. Write the journal Log line only, e.g. `- 21:15 Started re-reading [Atomic Habits](/doc/...) (first read 2021).`
+4. A new rating or a new km goes in the Log line only.
 
 ## Supabase: the tables (schema `public`)
 
@@ -88,7 +87,7 @@ Every table also has: `id` (bigint, identity), `created_at`, `updated_at` (autom
 | `projects` | name, area_id, status, notes, started_on, completed_on, outline_url | status: `active` `done` `canceled` `someday` |
 | `habits` | name (unique), active | e.g. `cold shower`, `gym`, `Workout`, `Meditate`, `Wake Up Early`, `Read Book`, `Chess`. An inactive habit can still be logged |
 | `habit_logs` | habit_id → `habits`, logged_on, status | status: `done` (default) or `skipped`. **One row per habit per day** (unique). `logged_on` defaults to today, IST |
-| `places` | name, kind, status, ride_on, km_one_way, rating, tags[], description, on_the_way[], lat, lon, maps_url, outline_url | status: `wishlist` `planned` `visited`. One row per place; each visit also in `attrs.visits`. The Grafana rides map needs lat and lon |
+| `places` | name, kind, status, ride_on, km_one_way, rating, tags[], description, on_the_way[], lat, lon, maps_url, outline_url | status: `wishlist` `planned` `visited`. One row per place, with the first visit's date. The Grafana rides map needs lat and lon |
 | `bookmarks` | url, title, excerpt, note, folder, tags[], status, saved_at | status: `unread` `read` `archived`. One row per URL |
 | `quotes` | kind, text, author, source_title, media_id → `media`, song, language, tags[], location | kind: `quote` `lyric` `highlight` |
 | `people` | name, aliases[], kind, notes, outline_url | Authors, creators and work contacts. Do not add companions from the journal |
@@ -127,23 +126,13 @@ The phone Shortcut inserts into `todos` (title only) and `habit_logs` with `sour
 -- Lookup: exact title first, then a prefix match, both within the kind.
 select id, kind, title, status, started_on, finished_on, my_rating, outline_url, attrs
 from media where kind = 'book' and (lower(title) = lower('Dune') or title ilike 'Dune:%' or title ilike 'Dune (%');
--- Start, when the row is wishlist / dropped / has no status (not done: that is a re-read):
+-- Start, when the row is wishlist / dropped / has no status (done: that is a re-read, so no update):
 update media set status = 'in_progress', started_on = '2026-11-28' where id = 285 returning id, status, started_on;
 -- No row: create it. Fill creators only when you are sure (he said it, or it is a famous work).
 insert into media (kind, title, creators, status, started_on, source)
 values ('book', 'Dune', '{Frank Herbert}', 'in_progress', '2026-11-28', 'agent') returning id;
 -- Finish (not a re-read):
 update media set status = 'done', finished_on = '2026-11-27', my_rating = 4 where id = 364;
-```
-**R1b. Re-read**: keep the old read, start the new one.
-```sql
-update media set
-  attrs = jsonb_set(attrs, '{reads}', coalesce(attrs->'reads', '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
-          'started_on', started_on, 'finished_on', finished_on, 'my_rating', my_rating, 'status', status))),
-  status = 'in_progress', started_on = '2026-11-28', finished_on = null, my_rating = null
-where id = 364;
--- "Finished it again" with no start on record: same statement, but set
---   status = 'done', started_on = null, finished_on = '<date>', my_rating = <his rating or null>.
 ```
 **R2. Habit.**
 ```sql
@@ -161,17 +150,10 @@ update todos set status = 'done', done_at = now() where id = <id from the lookup
 ```
 **R4. Ride or visit.**
 ```sql
-select id, name, status, ride_on, km_one_way, attrs->'visits' as visits, outline_url from places where lower(name) = lower('Mulshi Dam');
--- Already 'visited' with a ride_on that is not in attrs.visits yet (migrated rows): keep that visit first.
-update places set attrs = jsonb_set(attrs, '{visits}', coalesce(attrs->'visits', '[]'::jsonb) ||
-          jsonb_build_array(jsonb_build_object('date', ride_on, 'km_one_way', km_one_way)))
-where id = 6 and status = 'visited' and ride_on is not null
-  and not coalesce(attrs->'visits', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('date', ride_on));
--- Then record the new visit.
-update places set status = 'visited', ride_on = '2026-11-28', km_one_way = coalesce(km_one_way, 55),
-  attrs = jsonb_set(attrs, '{visits}', coalesce(attrs->'visits', '[]'::jsonb) ||
-          jsonb_build_array(jsonb_build_object('date', '2026-11-28', 'km_one_way', 55, 'with', 'Ashish')))
-where id = 6;
+select id, name, status, ride_on, km_one_way, outline_url from places where lower(name) = lower('Mulshi Dam');
+-- First visit (status wishlist or planned):
+update places set status = 'visited', ride_on = '2026-11-28', km_one_way = coalesce(km_one_way, 55) where id = 6;
+-- Status already 'visited': a re-visit. Do not change the row; write only the Log line.
 -- New place: insert (name, status 'visited', ride_on, km_one_way, maps_url if he gave a link, source 'agent').
 -- No coordinates known: leave lat/lon NULL and say the map needs them.
 ```
@@ -204,7 +186,7 @@ For "what did I do on …": `fetch` that day page, found by its title in the Jou
 
 - Invent tables, columns or status words. The tables above are all that exist.
 - Delete a row or a page, or write to `archive` or the Archive collection.
-- Overwrite an earlier read's dates or rating (Re-reads), or a place's earlier visit.
+- Change a row for a re-read, re-watch or re-visit (Re-reads). The row keeps the first entry's dates.
 - Use `editMode: "replace"` on an existing page, or reword Gautam's lines.
 - Store passwords or keys anywhere.
 
@@ -215,7 +197,7 @@ For "what did I do on …": `fetch` that day page, found by its title in the Jou
 | Guessing `books`, `tasks`, `rides`, `log_date`, `due_date`, status `reading`/`finished`/`todo` | `media`, `todos`, `places`, `logged_on`, `due_on`; status `in_progress` / `done` / `open` |
 | Writing only the row (or only Outline) "to avoid duplicates" | The row and the journal line are different records: write both |
 | `title ilike '%dune%'` (also matches the film "Dune - Part 1") | Kind from the verb, then the exact title |
-| Setting `finished_on` on a book already finished in 2021 | Re-read: keep the old read in `attrs.reads`, same row, no question |
+| Setting `finished_on` on a book already finished in 2021 | Re-read: no Supabase write; Log line only |
 | Asking about the vehicle, a return trip, or whether to add a companion | Do not ask: the Ask rules list what to ask |
 | Creating a second day page or habit log for the same day | Look it up first; `on conflict do nothing` for habits |
 
