@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // the binary must not depend on system zoneinfo
+	"unicode"
 )
 
 // ErrInvalid is wrapped by every error that a bad action or target causes.
@@ -27,7 +28,8 @@ func invalid(format string, args ...any) error {
 func Today(now time.Time) string { return now.In(ist).Format(time.DateOnly) }
 
 func cleanTitle(s string) (string, error) {
-	s = strings.TrimSpace(s)
+	// Same set as the TypeScript twin: Unicode white space (incl. U+0085) and U+FEFF.
+	s = strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' })
 	if s == "" {
 		return "", invalid("title is empty")
 	}
@@ -73,7 +75,7 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 			}
 			t.StartOn, t.List = &d, "anytime"
 		case "someday":
-			t.List, t.StartOn = "someday", nil
+			t.List, t.StartOn, t.RemindAt = "someday", nil, nil
 		case "clear":
 			t.StartOn, t.RemindAt = nil, nil
 		default:
@@ -97,9 +99,7 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		}
 		at = at.UTC()
 		t.RemindAt, t.StartOn = &at, &day
-		if t.List == "inbox" {
-			t.List = "anytime"
-		}
+		t.List = "anytime" // a reminder needs a date, so inbox and someday become scheduled
 	case "deadline":
 		if a.Date == nil {
 			t.DueOn = nil
@@ -134,9 +134,12 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 			return t, invalid("move target %q", a.To)
 		}
 	case "complete", "cancel":
-		t.Status = map[string]string{"complete": "done", "cancel": "canceled"}[a.Type]
-		n := now
-		t.DoneAt = &n
+		status := map[string]string{"complete": "done", "cancel": "canceled"}[a.Type]
+		if t.Status == status && t.DoneAt != nil {
+			break // already so: keep the original done_at
+		}
+		n := now.UTC()
+		t.Status, t.DoneAt = status, &n
 	case "reopen":
 		t.Status, t.DoneAt = "open", nil
 	case "trash":
@@ -155,7 +158,7 @@ func New(title, notes string, target Target, now time.Time) (Todo, error) {
 	if err != nil {
 		return Todo{}, err
 	}
-	t := Todo{Title: title, Notes: notes, List: "anytime", Status: "open", CreatedAt: now}
+	t := Todo{Title: title, Notes: notes, List: "anytime", Status: "open", CreatedAt: now.UTC()}
 	switch target.Kind {
 	case "inbox":
 		t.List = "inbox"

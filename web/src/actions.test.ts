@@ -13,11 +13,13 @@ describe('applyAction fixture', () => {
   for (const c of fixture as unknown as Case[]) {
     it(c.name, () => {
       const now = new Date(c.now)
+      const before = structuredClone(c.before)
       if (c.error) {
         expect(() => applyAction(c.before, c.action, now)).toThrow()
       } else {
         expect(norm(applyAction(c.before, c.action, now))).toEqual(norm(c.after!))
       }
+      expect(c.before).toEqual(before) // the input is never mutated, errors included
     })
   }
 })

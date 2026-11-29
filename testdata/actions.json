@@ -1374,5 +1374,321 @@
       "type": "explode"
     },
     "error": true
+  },
+  {
+    "name": "when someday also clears the reminder",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-12-01",
+      "due_on": null,
+      "remind_at": "2026-12-01T03:45:00Z",
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "when",
+      "kind": "someday"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "someday",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "remind with a time moves a someday to-do to anytime",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "someday",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "remind",
+      "time": "10:00"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": "2026-11-29T04:30:00Z",
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "remind 00:00 on an undated inbox to-do is that IST day midnight",
+    "now": "2026-11-29T10:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "inbox",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "remind",
+      "time": "00:00"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": "2026-11-28T18:30:00Z",
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "complete on a done to-do keeps done_at",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "done",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "complete"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "done",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "cancel on a canceled to-do keeps done_at",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "canceled",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "cancel"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "canceled",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "complete on a canceled to-do sets done and done_at",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "canceled",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "complete"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "done",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-29T06:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "cancel on a done to-do sets canceled and done_at",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "done",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-20T10:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "cancel"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "canceled",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": "2026-11-29T06:00:00Z",
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "a title of only NEL, BOM and a space is refused",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "title",
+      "value": "﻿ "
+    },
+    "error": true
   }
 ]

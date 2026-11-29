@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,7 +47,11 @@ func TestApplyFixture(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
+			before, _ := json.Marshal(c.Before)
 			got, err := Apply(c.Before, c.Action, c.Now)
+			if after, _ := json.Marshal(c.Before); string(before) != string(after) {
+				t.Fatalf("input changed\nbefore %s\nafter  %s", before, after)
+			}
 			if c.Error {
 				if !errors.Is(err, ErrInvalid) {
 					t.Fatalf("want ErrInvalid, got %v", err)
@@ -106,6 +111,26 @@ func TestNewTargets(t *testing.T) {
 	} {
 		if _, err := New(c.title, "", c.target, now); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: want ErrInvalid, got %v", name, err)
+		}
+	}
+}
+
+func TestInstantsAreUTC(t *testing.T) {
+	now := time.Date(2026, 11, 30, 0, 30, 0, 0, ist)
+	done, err := Apply(Todo{Status: "open"}, Action{Type: "complete"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := New("x", "", Target{Kind: "inbox"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string]Todo{"done_at": done, "created_at": created} {
+		raw, _ := json.Marshal(v)
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		if s, _ := m[name].(string); !strings.HasSuffix(s, "Z") {
+			t.Errorf("%s = %q, want a UTC instant ending in Z", name, s)
 		}
 	}
 }

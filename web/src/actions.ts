@@ -16,7 +16,8 @@ function dateArg(d: string | null | undefined): string {
 export function applyAction(t: Todo, a: Action, now: Date): Todo {
   switch (a.type) {
     case 'title': {
-      const title = typeof a.value === 'string' ? a.value.trim() : ''
+      // Same set as the Go twin: JS white space (incl. U+FEFF) and U+0085.
+      const title = typeof a.value === 'string' ? a.value.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '') : ''
       if (title === '') throw new Error('invalid title')
       return { ...t, title }
     }
@@ -30,7 +31,7 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
         case 'date':
           return { ...t, start_on: dateArg(a.date), list: 'anytime' }
         case 'someday':
-          return { ...t, list: 'someday', start_on: null }
+          return { ...t, list: 'someday', start_on: null, remind_at: null }
         case 'clear':
           return { ...t, start_on: null, remind_at: null }
         default:
@@ -41,7 +42,7 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error(`invalid time ${a.time}`)
       const day = t.start_on ?? today(now)
       const at = new Date(`${day}T${a.time}:00+05:30`).toISOString()
-      return { ...t, remind_at: at, start_on: day, list: t.list === 'inbox' ? 'anytime' : t.list }
+      return { ...t, remind_at: at, start_on: day, list: 'anytime' }
     }
     case 'deadline':
       return { ...t, due_on: a.date == null ? null : dateArg(a.date) }
@@ -65,9 +66,11 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
           throw new Error('invalid move target')
       }
     case 'complete':
-      return { ...t, status: 'done', done_at: now.toISOString() }
-    case 'cancel':
-      return { ...t, status: 'canceled', done_at: now.toISOString() }
+    case 'cancel': {
+      const status = a.type === 'complete' ? 'done' : 'canceled'
+      // Already so: keep the original done_at.
+      return t.status === status && t.done_at !== null ? t : { ...t, status, done_at: now.toISOString() }
+    }
     case 'reopen':
       return { ...t, status: 'open', done_at: null }
     case 'trash':
