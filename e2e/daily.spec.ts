@@ -32,24 +32,24 @@ test('quick add to Inbox and Today', async ({ page }) => {
 
 test('edit a to-do', async ({ page, request }) => {
   const title = unique('edit me')
-  await insert(request, { title })
+  // In Upcoming, whose rows show their area: that is where a Move shows on the row.
+  await insert(request, { title, list: 'anytime', start_days: 5 })
   const tomorrow = istDay(1)
   const deadline = istDay(3)
 
-  let inflight = 0
+  let delay = NETWORK
   await page.route('**/api/todos/*/actions', async (route) => {
-    await new Promise((r) => setTimeout(r, NETWORK))
+    await new Promise((r) => setTimeout(r, delay))
     await route.continue()
   })
-  page.on('request', (r) => r.url().endsWith('/actions') && inflight++)
-  page.on('requestfinished', (r) => r.url().endsWith('/actions') && inflight--)
-  page.on('requestfailed', (r) => r.url().endsWith('/actions') && inflight--)
+  const answered = (type: string) => page.waitForResponse((r) => r.url().endsWith('/actions') && r.request().postDataJSON()?.type === type)
 
-  await page.goto('/inbox')
+  await page.goto('/upcoming')
   // Not by role: while a sheet opens or closes, the card is hidden from the role tree.
   const card = page.locator(`[data-card][aria-label="To-do: ${title}"]`)
+  const row = page.locator('button[data-todo]', { hasText: title })
   const open = async () => {
-    await page.getByRole('button', { name: title }).click()
+    await row.click()
     await expect(card).toBeVisible()
   }
 
@@ -57,11 +57,11 @@ test('edit a to-do', async ({ page, request }) => {
   await open()
   await card.getByLabel('Notes').fill('three points')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: title })).toContainText('notes', { timeout: FAST })
+  await expect(row).toContainText('notes', { timeout: FAST })
 
   // Reminder 05:00 tomorrow: the day first, then the time.
   await open()
-  await card.getByRole('button', { name: 'When', exact: true }).click()
+  await card.getByRole('button', { name: /^When/ }).click()
   const when = page.getByRole('dialog', { name: 'When?' })
   await when.getByRole('button', { name: `${tomorrow.weekday} ${tomorrow.num} ${tomorrow.month}`, exact: true }).click()
   await expect(card.getByLabel('When: Tomorrow', { exact: true })).toBeVisible({ timeout: FAST })
@@ -82,31 +82,36 @@ test('edit a to-do', async ({ page, request }) => {
     .click()
   await expect(card.getByLabel(`Deadline ${deadline.weekday.slice(0, 3)}`, { exact: true })).toBeVisible({ timeout: FAST })
 
-  // Move to a project: the sheet shows the new place at once.
+  // Move to Garden (area Errands). The card shows no project, so the card is
+  // closed to see it on the row. Esc waits for the sheet to finish closing,
+  // which takes time: the answer is held 2.5 s here so it still comes after.
+  delay = 2500
+  const moved = answered('move')
   await card.getByRole('button', { name: 'Move' }).click()
   await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Garden' }).click()
-  await card.getByRole('button', { name: 'Move' }).click()
-  await expect(page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Garden' })).toHaveAttribute('aria-pressed', 'true', {
-    timeout: FAST,
-  })
-  await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog', { name: 'Move' })).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(row).toContainText('Errands', { timeout: FAST })
+  delay = NETWORK
 
   // Trash: the row goes and the bar shows at once.
+  const trashed = answered('trash')
+  await open()
   await card.getByRole('button', { name: 'Trash' }).click()
   await expect(page.getByText('Moved to Trash')).toBeVisible({ timeout: FAST })
-  await expect(page.getByRole('button', { name: title })).toBeHidden({ timeout: FAST })
+  await expect(row).toBeHidden({ timeout: FAST })
 
-  // Once the server has answered every action, a reload finds it in Trash.
-  await expect.poll(() => inflight, { timeout: 10_000 }).toBe(0)
+  // Once the server has answered the last actions, a reload finds it in Trash.
+  await Promise.all([moved, trashed])
   await page.unroute('**/api/todos/*/actions')
   await page.goto('/trash')
-  const row = page.locator('button[data-todo]', { hasText: title })
   await expect(row).toContainText('notes')
   await expect(row).toContainText('reminder')
   await expect(row).toContainText('deadline')
-  await page.goto('/inbox')
-  await expect(page.getByRole('button', { name: 'Call the plumber' })).toBeVisible()
-  await expect(page.getByRole('button', { name: title })).toBeHidden()
+  await page.goto('/upcoming')
+  await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Water the plants' })).toBeVisible()
+  await expect(row).toBeHidden()
 })
 
 for (const [name, todo] of [
@@ -124,6 +129,7 @@ for (const [name, todo] of [
     // Leave and come back: it is in the Logbook, not in the list.
     await page.getByRole('link', { name: 'Back' }).click()
     await list(page, name)
+    await expect(page.getByRole('heading', { name })).toBeVisible()
     await expect(checkbox(page, title)).toBeHidden()
     await page.getByRole('link', { name: 'Back' }).click()
     await list(page, 'Logbook')
