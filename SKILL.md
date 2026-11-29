@@ -51,26 +51,26 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 Ask **only** when the answer changes what you write and you cannot find it in the data. Give the options and your default, in one message. Write all the certain facts first.
 
 **Ask when:**
-1. **Re-read, re-watch or replay**: the `media` row already has status `done` or a `finished_on` (Re-reads below).
-2. **Two or more rows still match** after the kind (from the verb) and the exact title.
-3. **A habit name matches no `habits` row**: ask whether to create the habit.
-4. **The date cannot be worked out** ("a while ago"). "Today", "last night", "this morning" and "Friday" can be worked out: do it.
+1. **Two or more rows still match** after the kind (from the verb) and the exact title.
+2. **A habit name matches no `habits` row**: ask whether to create the habit.
+3. **The date cannot be worked out** ("a while ago"). "Today", "last night", "this morning" and "Friday" can be worked out: do it.
 
 **Do not ask:**
 - What the data already says. Look it up.
 - Whether to write both the row and the journal. Always both.
+- Whether a re-read gets a new row. It never does (Re-reads below).
 - Vehicle, return trip or units. Rides are motorbike rides; `km_one_way` is one way, as he says.
 - Whether to create a row for a companion. Companions go only in the Log line.
 
 ### Re-reads (also re-watches and replays)
 
-A re-read is a new read of a `media` row that already has status `done` (or a `finished_on`). Never overwrite the old dates. Ask:
+A re-read is a new read of a `media` row that already has status `done` (or a `finished_on`). Gautam's rule (29 Nov 2026): **update the same row and keep the old read. Do not ask.**
 
-> "You finished *Atomic Habits* on 2021-05-20 (4★). Is this a re-read? A) Same row: I keep the 2021 read in its history and record this one (recommended). B) A separate row for this read."
-
-- **A (same row)**: move the old read into `attrs.reads`, then write the new one (R1b).
-- **B (separate row)**: insert a new row with the same kind and title, and `attrs.reread_of` = the old id.
-- **The message says "finished" and no start is on record** (a finished book finished again): ask the same question. With A, the new read has `started_on` NULL.
+1. Move the old read (`started_on`, `finished_on`, `my_rating`, `status`) into `attrs.reads` (R1b).
+2. Write the new read in the main columns.
+3. Never insert a second row for the same work.
+4. **The message says "finished" and no start is on record** (a finished book finished again): do the same. The new read has `started_on` NULL and status `done`.
+5. Say it in the Log line, e.g. `- 21:15 Started re-reading [Atomic Habits](/doc/...) (first read 2021).`
 
 ## Supabase: the tables (schema `public`)
 
@@ -135,13 +135,15 @@ values ('book', 'Dune', '{Frank Herbert}', 'in_progress', '2026-11-28', 'agent')
 -- Finish (not a re-read):
 update media set status = 'done', finished_on = '2026-11-27', my_rating = 4 where id = 364;
 ```
-**R1b. Re-read, option A**: keep the old read, start the new one.
+**R1b. Re-read**: keep the old read, start the new one.
 ```sql
 update media set
   attrs = jsonb_set(attrs, '{reads}', coalesce(attrs->'reads', '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
           'started_on', started_on, 'finished_on', finished_on, 'my_rating', my_rating, 'status', status))),
   status = 'in_progress', started_on = '2026-11-28', finished_on = null, my_rating = null
 where id = 364;
+-- "Finished it again" with no start on record: same statement, but set
+--   status = 'done', started_on = null, finished_on = '<date>', my_rating = <his rating or null>.
 ```
 **R2. Habit.**
 ```sql
@@ -213,7 +215,7 @@ For "what did I do on …": `fetch` that day page, found by its title in the Jou
 | Guessing `books`, `tasks`, `rides`, `log_date`, `due_date`, status `reading`/`finished`/`todo` | `media`, `todos`, `places`, `logged_on`, `due_on`; status `in_progress` / `done` / `open` |
 | Writing only the row (or only Outline) "to avoid duplicates" | The row and the journal line are different records: write both |
 | `title ilike '%dune%'` (also matches the film "Dune - Part 1") | Kind from the verb, then the exact title |
-| Setting `finished_on` on a book already finished in 2021 | Re-read: ask, keep the old read in `attrs.reads` |
+| Setting `finished_on` on a book already finished in 2021 | Re-read: keep the old read in `attrs.reads`, same row, no question |
 | Asking about the vehicle, a return trip, or whether to add a companion | Do not ask: the Ask rules list what to ask |
 | Creating a second day page or habit log for the same day | Look it up first; `on conflict do nothing` for habits |
 
