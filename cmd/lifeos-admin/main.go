@@ -22,6 +22,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
+	"github.com/Gautam-J/lifeos-admin/internal/backfill"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
 	"github.com/Gautam-J/lifeos-admin/internal/reminders"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
@@ -43,6 +44,8 @@ func main() {
 		err = serve()
 	case "migrate":
 		err = migrate(os.Args[2:])
+	case "backfill-things":
+		err = backfillThings(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "lifeos-admin: unknown command %q\n\n", os.Args[1])
 		usage()
@@ -60,6 +63,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  serve          serve the app on "+listenAddr)
 	fmt.Fprintln(os.Stderr, "  migrate        apply the migrations to LIFEOS_MIGRATE_DATABASE_URL")
 	fmt.Fprintln(os.Stderr, "  migrate down   revert the newest migration")
+	fmt.Fprintln(os.Stderr, "  backfill-things <csv>")
+	fmt.Fprintln(os.Stderr, "                 set list and sort_order from the CSV of scripts/things_export.py")
 	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live server on port 5432")
 	fmt.Fprintln(os.Stderr, "                 unless given --live or LIFEOS_I_MEAN_LIVE=1)")
 }
@@ -242,5 +247,46 @@ func migrate(args []string) error {
 	if len(results) == 0 {
 		fmt.Println("nothing to apply")
 	}
+	return nil
+}
+
+func backfillThings(args []string) error {
+	args, live := takeLive(args, os.Getenv)
+	if len(args) != 1 {
+		return errors.New("usage: lifeos-admin backfill-things <csv> [--live]")
+	}
+	env, err := requireEnv(os.Getenv, "LIFEOS_MIGRATE_DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	if err := refuseLive(env[0], live); err != nil {
+		return err
+	}
+	f, err := os.Open(args[0])
+	if err != nil {
+		return err
+	}
+	rows, err := backfill.ReadCSV(f)
+	f.Close()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, env[0])
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer pool.Close()
+	// "Today" is the date in India, as everywhere in the app.
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return err
+	}
+	today := time.Now().In(loc).Format(time.DateOnly)
+	res, err := backfill.Things(ctx, pool, rows, today)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("csv rows %d (today %s)\n%+v\n", len(rows), today, res)
 	return nil
 }
