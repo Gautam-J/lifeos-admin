@@ -63,8 +63,9 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  serve          serve the app on "+listenAddr)
 	fmt.Fprintln(os.Stderr, "  migrate        apply the migrations to LIFEOS_MIGRATE_DATABASE_URL")
 	fmt.Fprintln(os.Stderr, "  migrate down   revert the newest migration")
-	fmt.Fprintln(os.Stderr, "  backfill-things <csv>")
-	fmt.Fprintln(os.Stderr, "                 set list and sort_order from the CSV of scripts/things_export.py")
+	fmt.Fprintln(os.Stderr, "  backfill-things <csv> [--again]")
+	fmt.Fprintln(os.Stderr, "                 set list and sort_order from the CSV of scripts/things_export.py;")
+	fmt.Fprintln(os.Stderr, "                 it runs once, and --again runs it one more time")
 	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live server on port 5432")
 	fmt.Fprintln(os.Stderr, "                 unless given --live or LIFEOS_I_MEAN_LIVE=1)")
 }
@@ -183,6 +184,12 @@ func migrateDirection(args []string) (down bool, err error) {
 // livePort is the port of the live database server. A dry run uses another.
 const livePort = 5432
 
+// takeFlag removes the flag from args and reports whether it was there.
+func takeFlag(args []string, flag string) (rest []string, found bool) {
+	rest = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == flag })
+	return rest, len(rest) < len(args)
+}
+
 // takeLive removes the flag --live from args. It reports whether the flag was
 // there or LIFEOS_I_MEAN_LIVE is 1.
 func takeLive(args []string, getenv func(string) string) (rest []string, live bool) {
@@ -252,8 +259,9 @@ func migrate(args []string) error {
 
 func backfillThings(args []string) error {
 	args, live := takeLive(args, os.Getenv)
+	args, again := takeFlag(args, "--again")
 	if len(args) != 1 {
-		return errors.New("usage: lifeos-admin backfill-things <csv> [--live]")
+		return errors.New("usage: lifeos-admin backfill-things <csv> [--again] [--live]")
 	}
 	env, err := requireEnv(os.Getenv, "LIFEOS_MIGRATE_DATABASE_URL")
 	if err != nil {
@@ -277,16 +285,10 @@ func backfillThings(args []string) error {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer pool.Close()
-	// "Today" is the date in India, as everywhere in the app.
-	loc, err := time.LoadLocation("Asia/Kolkata")
+	res, err := backfill.Things(ctx, pool, rows, again)
 	if err != nil {
 		return err
 	}
-	today := time.Now().In(loc).Format(time.DateOnly)
-	res, err := backfill.Things(ctx, pool, rows, today)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("csv rows %d (today %s)\n%+v\n", len(rows), today, res)
+	fmt.Printf("csv rows %d\n%+v\n", len(rows), res)
 	return nil
 }

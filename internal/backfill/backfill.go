@@ -5,6 +5,7 @@ package backfill
 import (
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -50,17 +51,22 @@ func ReadCSV(r io.Reader) ([]ThingsRow, error) {
 	return rows, nil
 }
 
-// Things sets list and sort_order in one transaction, and it can run again
-// with the same result.
+// Things sets list and sort_order in one transaction.
 //
 // For a to-do with source "things" and source_key = a row's UUID: list is
 // inbox, anytime or someday from Start, except that Start 2 with a start_on
-// after today (a "YYYY-MM-DD" date) is anytime, as Things shows it as
-// scheduled; sort_order is Index. For any other source, list is inbox when
-// the to-do has no area and no project, else anytime.
+// is anytime, whatever the date (the to-do is scheduled in Things, and its
+// start_on puts it in Upcoming); sort_order is Index. For any other source
+// whose list is still the default inbox, list is anytime when the to-do has an
+// area or a project. Other lists stay as a writer set them. Result counts the
+// to-dos of other sources by the list they end in.
 //
-// It leaves updated_at as it is: this is not an edit by the user.
-func Things(ctx context.Context, db *pgxpool.Pool, rows []ThingsRow, today string) (Result, error) {
+// It runs once: lifeos_admin.backfill_runs, which it creates if needed, holds
+// a row for each run, and it refuses to run again unless again is true. The
+// check and the row are in the transaction of the updates, behind a table
+// lock, so a failed run leaves no row and two runs cannot both pass. It leaves
+// updated_at as it is: this is not an edit by the user.
+func Things(ctx context.Context, db *pgxpool.Pool, rows []ThingsRow, again bool) (Result, error) {
 	uuids := make([]string, len(rows))
 	starts := make([]int32, len(rows))
 	indexes := make([]float64, len(rows))
@@ -77,6 +83,28 @@ func Things(ctx context.Context, db *pgxpool.Pool, rows []ThingsRow, today strin
 	}
 	defer tx.Rollback(ctx)
 
+	// Give up after 5 s instead of queueing every request behind a lock on todos.
+	for _, q := range []string{
+		`set local lock_timeout = '5s'`,
+		`create table if not exists lifeos_admin.backfill_runs (
+		   id bigint generated always as identity primary key,
+		   ran_at timestamptz not null default now(),
+		   csv_rows int not null,
+		   result jsonb not null)`,
+		`lock table lifeos_admin.backfill_runs in exclusive mode`,
+	} {
+		if _, err := tx.Exec(ctx, q); err != nil {
+			return Result{}, fmt.Errorf("backfill: %w", err)
+		}
+	}
+	var previous int
+	if err := tx.QueryRow(ctx, `select count(*) from lifeos_admin.backfill_runs`).Scan(&previous); err != nil {
+		return Result{}, fmt.Errorf("backfill: %w", err)
+	}
+	if previous > 0 && !again {
+		return Result{}, fmt.Errorf("backfill: it already ran %d time(s) (lifeos_admin.backfill_runs); nothing changed. Pass --again to run it once more", previous)
+	}
+
 	if _, err := tx.Exec(ctx, `alter table public.todos disable trigger touch`); err != nil {
 		return Result{}, fmt.Errorf("backfill: %w", err)
 	}
@@ -85,30 +113,37 @@ func Things(ctx context.Context, db *pgxpool.Pool, rows []ThingsRow, today strin
 		with changed as (
 		  update public.todos t set sort_order = s.idx,
 		    list = case when s.start = 0 then 'inbox'
-		                when s.start = 2 and not coalesce(t.start_on > $4::date, false) then 'someday'
+		                when s.start = 2 and t.start_on is null then 'someday'
 		                else 'anytime' end
 		  from unnest($1::text[], $2::int[], $3::float8[]) as s(uuid, start, idx)
 		  where t.source = 'things' and t.source_key = s.uuid
 		  returning t.list)
 		select count(*), count(*) filter (where list = 'inbox'),
 		       count(*) filter (where list = 'anytime'), count(*) filter (where list = 'someday')
-		from changed`, uuids, starts, indexes, today).
+		from changed`, uuids, starts, indexes).
 		Scan(&res.Matched, &res.Inbox, &res.Anytime, &res.Someday)
 	if err != nil {
 		return Result{}, fmt.Errorf("backfill: things: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `
+		update public.todos set list = 'anytime'
+		where source <> 'things' and list = 'inbox' and (area_id is not null or project_id is not null)`); err != nil {
+		return Result{}, fmt.Errorf("backfill: other sources: %w", err)
+	}
 	err = tx.QueryRow(ctx, `
-		with changed as (
-		  update public.todos set
-		    list = case when area_id is null and project_id is null then 'inbox' else 'anytime' end
-		  where source <> 'things'
-		  returning list)
-		select count(*) filter (where list = 'inbox'), count(*) filter (where list = 'anytime') from changed`).
-		Scan(&res.OtherInbox, &res.OtherAnytime)
+		select count(*) filter (where list = 'inbox'), count(*) filter (where list = 'anytime')
+		from public.todos where source <> 'things'`).Scan(&res.OtherInbox, &res.OtherAnytime)
 	if err != nil {
 		return Result{}, fmt.Errorf("backfill: other sources: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `alter table public.todos enable trigger touch`); err != nil {
+		return Result{}, fmt.Errorf("backfill: %w", err)
+	}
+	recorded, err := json.Marshal(res)
+	if err != nil {
+		return Result{}, fmt.Errorf("backfill: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `insert into lifeos_admin.backfill_runs (csv_rows, result) values ($1, $2)`, len(rows), recorded); err != nil {
 		return Result{}, fmt.Errorf("backfill: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
