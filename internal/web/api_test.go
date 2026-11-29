@@ -45,7 +45,14 @@ func newAPI(t *testing.T) *apiEnv {
 }
 
 func (e *apiEnv) do(method, path, body string) *httptest.ResponseRecorder {
+	return e.doType(method, path, body, "application/json")
+}
+
+func (e *apiEnv) doType(method, path, body, contentType string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
 	req.Header.Set(testaccess.Header, e.token)
 	rec := httptest.NewRecorder()
 	e.h.ServeHTTP(rec, req)
@@ -156,6 +163,44 @@ func TestCreateAndGet(t *testing.T) {
 func TestCreateBlankTitleIs400(t *testing.T) {
 	e := newAPI(t)
 	e.call(t, "POST", "/api/todos", `{"title":"   ","target":{"kind":"inbox"}}`, 400)
+	var n int
+	if err := e.admin.QueryRow(context.Background(), `select count(*) from todos`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("%d rows written, want none", n)
+	}
+}
+
+func TestWrongContentTypeIs415(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"x"}`)
+	id := strconv.FormatInt(td.ID, 10)
+	item := unmarshal[todos.ChecklistItem](t, e.call(t, "POST", "/api/todos/"+id+"/checklist", `{"title":"s"}`, 201)["item"])
+	for _, c := range []struct{ method, path string }{
+		{"POST", "/api/todos"},
+		{"POST", "/api/todos/" + id + "/actions"},
+		{"POST", "/api/todos/" + id + "/checklist"},
+		{"PATCH", "/api/checklist/" + strconv.FormatInt(item.ID, 10)},
+	} {
+		for _, ct := range []string{"text/plain", "", "application/jsonx"} {
+			rec := e.doType(c.method, c.path, `{"title":"y"}`, ct)
+			if rec.Code != 415 || !strings.Contains(rec.Body.String(), `"error"`) {
+				t.Errorf("%s %s %q = %d %s, want 415", c.method, c.path, ct, rec.Code, rec.Body)
+			}
+		}
+	}
+	rec := e.doType("POST", "/api/todos", `{"title":"y"}`, "application/json; charset=utf-8")
+	if rec.Code != 201 {
+		t.Errorf("charset parameter: %d %s, want 201", rec.Code, rec.Body)
+	}
+}
+
+func TestTrailingDataIs400(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/todos", `{"title":"x"} junk`, 400)
+	e.call(t, "POST", "/api/todos", `{"title":"x"}{"title":"y"}`, 400)
+	e.call(t, "POST", "/api/todos", `{"title":"x"}`+"\n", 201)
 }
 
 func TestCreateOtherTargetsGoToInbox(t *testing.T) {
@@ -201,6 +246,10 @@ func TestActionReturnsTodo(t *testing.T) {
 		t.Errorf("status = %q, want done", got.Status)
 	}
 	e.call(t, "POST", path, `{"type":"title","value":" "}`, 400)
+	out = e.call(t, "GET", "/api/todos/"+strconv.FormatInt(td.ID, 10), "", 200)
+	if got := unmarshal[todos.Todo](t, out["todo"]); got.Title != "x" {
+		t.Errorf("title = %q after the blank edit, want x", got.Title)
+	}
 	e.call(t, "POST", path, `{"type":"nope"}`, 400)
 }
 
@@ -219,6 +268,11 @@ func TestChecklistRoutes(t *testing.T) {
 	out = e.call(t, "PATCH", ip, `{"done":true,"title":"step 2"}`, 200)
 	if got := unmarshal[todos.ChecklistItem](t, out["item"]); !got.Done || got.Title != "step 2" {
 		t.Errorf("patched = %+v", got)
+	}
+	e.call(t, "PATCH", ip, `{"title":"  "}`, 400)
+	out = e.call(t, "GET", "/api/todos/"+id, "", 200)
+	if got := unmarshal[[]todos.ChecklistItem](t, out["checklist"]); len(got) != 1 || got[0].Title != "step 2" {
+		t.Errorf("checklist = %+v after the blank edit, want title step 2", got)
 	}
 	e.call(t, "DELETE", ip, "", 204)
 	e.call(t, "DELETE", ip, "", 404)

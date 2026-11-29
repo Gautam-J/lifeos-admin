@@ -1,9 +1,12 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 
@@ -55,6 +58,9 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, todos.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, context.Canceled): // the client went away
+		slog.Debug("api: request canceled", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
 	default:
 		slog.Error("api: request failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
@@ -71,14 +77,23 @@ func routeID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// decode reads the body of r into v and answers the error itself. It
-// reports whether the body is usable.
+// decode reads the body of r into v and answers the error itself. The body
+// must be one JSON value and the request must say so. It reports whether the
+// body is usable.
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return false
+	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	d.DisallowUnknownFields()
 	err := d.Decode(v)
 	if err == nil {
-		return true
+		if err = d.Decode(&struct{}{}); err == io.EOF {
+			return true
+		} else if err == nil {
+			err = errors.New("data after the JSON value")
+		}
 	}
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {

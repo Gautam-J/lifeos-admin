@@ -47,27 +47,74 @@ func TestListenReconnects(t *testing.T) {
 	ch, cancel := hub.Subscribe()
 	defer cancel()
 	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
-	go events.Listen(ctx, admin, hub)
+	done := make(chan error, 1)
+	go func() { done <- events.Listen(ctx, admin, hub) }()
+	defer func() {
+		stop()
+		<-done
+	}()
 
 	waitListening(t, admin)
 	// Kill the listening backend.
 	if _, err := admin.Exec(ctx, `select pg_terminate_backend(pid) from pg_stat_activity where query ilike 'listen%' and pid <> pg_backend_pid()`); err != nil {
 		t.Fatal(err)
 	}
-	// After the 1 s backoff Listen listens again; keep changing rows until one arrives.
-	deadline := time.After(5 * time.Second)
-	for {
-		if _, err := admin.Exec(ctx, `insert into todos (title) values ('x')`); err != nil {
-			t.Fatal(err)
+	// After the 1 s backoff Listen listens again and tells the screens to refetch.
+	select {
+	case c := <-ch:
+		if c != (events.Change{Table: "*", ID: 0, Op: "RESYNC"}) {
+			t.Fatalf("change = %+v, want RESYNC", c)
 		}
-		select {
-		case <-ch:
-			return
-		case <-time.After(200 * time.Millisecond):
-		case <-deadline:
-			t.Fatal("no change within 5 s of the lost connection")
+	case <-time.After(5 * time.Second):
+		t.Fatal("no RESYNC within 5 s of the lost connection")
+	}
+	var id int64
+	if err := admin.QueryRow(ctx, `insert into todos (title) values ('x') returning id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case c := <-ch:
+		if c != (events.Change{Table: "todos", ID: id, Op: "INSERT"}) {
+			t.Errorf("change = %+v", c)
 		}
+	case <-time.After(time.Second):
+		t.Fatal("no change after the reconnect")
+	}
+}
+
+func TestListenSkipsMalformedPayload(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	hub := events.NewHub(time.Hour)
+	ch, cancel := hub.Subscribe()
+	defer cancel()
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- events.Listen(ctx, admin, hub) }()
+	defer func() {
+		stop()
+		<-done
+	}()
+
+	waitListening(t, admin)
+	if _, err := admin.Exec(ctx, `select pg_notify('lifeos_changes', 'garbage')`); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := admin.QueryRow(ctx, `insert into todos (title) values ('x') returning id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case c := <-ch:
+		if c != (events.Change{Table: "todos", ID: id, Op: "INSERT"}) {
+			t.Errorf("change = %+v, want only the real INSERT", c)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no change within 1 s")
+	}
+	select {
+	case c := <-ch:
+		t.Errorf("extra change %+v", c)
+	case <-time.After(100 * time.Millisecond):
 	}
 }
 

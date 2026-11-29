@@ -15,10 +15,11 @@ import (
 func Listen(ctx context.Context, pool *pgxpool.Pool, hub *Hub) error {
 	const first, last = time.Second, 30 * time.Second
 	backoff := first
+	listened := false
 	for ctx.Err() == nil {
-		listening, err := listenOnce(ctx, pool, hub)
+		listening, err := listenOnce(ctx, pool, hub, listened)
 		if listening {
-			backoff = first
+			backoff, listened = first, true
 		}
 		if ctx.Err() != nil {
 			break
@@ -35,7 +36,9 @@ func Listen(ctx context.Context, pool *pgxpool.Pool, hub *Hub) error {
 
 // listenOnce listens on one connection until it fails or ctx ends. It
 // reports whether LISTEN succeeded, so the caller can reset its backoff.
-func listenOnce(ctx context.Context, pool *pgxpool.Pool, hub *Hub) (listening bool, err error) {
+// After a re-LISTEN (resync) it publishes one RESYNC change: changes made
+// while nobody listened are lost, so open screens must refetch.
+func listenOnce(ctx context.Context, pool *pgxpool.Pool, hub *Hub, resync bool) (listening bool, err error) {
 	pc, err := pool.Acquire(ctx)
 	if err != nil {
 		return false, err
@@ -45,6 +48,9 @@ func listenOnce(ctx context.Context, pool *pgxpool.Pool, hub *Hub) (listening bo
 	defer conn.Close(context.Background())
 	if _, err := conn.Exec(ctx, "listen lifeos_changes"); err != nil {
 		return false, err
+	}
+	if resync {
+		hub.Publish(Change{Table: "*", Op: "RESYNC"})
 	}
 	for {
 		n, err := conn.WaitForNotification(ctx)
