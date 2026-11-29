@@ -2,9 +2,17 @@ package main
 
 import (
 	"context"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Gautam-J/lifeos-admin/internal/testdb"
 )
@@ -153,5 +161,76 @@ func TestRefuseUnlessDryrun(t *testing.T) {
 	}
 	if err := check(false); err != nil {
 		t.Errorf("a database with schema dryrun is refused: %v", err)
+	}
+}
+
+// testURL returns a URL of the database that pool is connected to.
+func testURL(pool *pgxpool.Pool) string {
+	c := pool.Config().ConnConfig
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(c.User, c.Password),
+		Host:     net.JoinHostPort(c.Host, strconv.Itoa(int(c.Port))),
+		Path:     "/" + c.Database,
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
+}
+
+// returnsWithin runs f and fails the test when it does not return in 2 s: a
+// connection that is never released makes pool.Close wait for ever.
+func returnsWithin(t *testing.T, f func() error) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(2 * time.Second):
+		t.Fatal("the command did not return within 2 s (a connection is not released)")
+		return nil
+	}
+}
+
+// With --live the check of the schema dryrun is skipped, but its row must be
+// read all the same: an unread row keeps its connection, and pool.Close
+// waits for it for ever.
+func TestRefuseUnlessDryrunReleasesTheConnection(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	_ = returnsWithin(t, func() error {
+		_ = refuseUnlessDryrun(pool.QueryRow(ctx, dryrunQuery), true)
+		pool.Close()
+		return nil
+	})
+}
+
+func TestBackfillThingsLiveReturnsAndReportsErrors(t *testing.T) {
+	pool := testdb.New(t)
+	t.Setenv("LIFEOS_MIGRATE_DATABASE_URL", testURL(pool))
+	csvPath := filepath.Join(t.TempDir(), "things.csv")
+	if err := os.WriteFile(csvPath, []byte("uuid,start,index\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := returnsWithin(t, func() error { return backfillThings([]string{"--live", csvPath}) }); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	// The second run is refused: its error must come back, not hang.
+	err := returnsWithin(t, func() error { return backfillThings([]string{"--live", csvPath}) })
+	if err == nil || !strings.Contains(err.Error(), "--again") {
+		t.Fatalf("second run error = %v, want one that names --again", err)
+	}
+	if err := returnsWithin(t, func() error { return backfillThings([]string{"--live", "--again", csvPath}) }); err != nil {
+		t.Fatalf("run with --again: %v", err)
+	}
+}
+
+func TestMigrateLiveReturns(t *testing.T) {
+	pool := testdb.New(t)
+	t.Setenv("LIFEOS_MIGRATE_DATABASE_URL", testURL(pool))
+	for _, args := range [][]string{{"--live"}, {"--live", "down"}} {
+		if err := returnsWithin(t, func() error { return migrate(args) }); err != nil {
+			t.Fatalf("migrate %v: %v", args, err)
+		}
 	}
 }

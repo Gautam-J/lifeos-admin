@@ -219,16 +219,14 @@ const dryrunQuery = `select to_regnamespace('dryrun') is not null`
 
 // refuseUnlessDryrun is the second layer, whatever the port: it fails unless
 // the row of dryrunQuery says the database has the schema dryrun, or live is
-// true. It runs before the first write.
+// true. It runs before the first write. It always reads the row, also with
+// live: an unread row keeps its connection, and pool.Close waits for it for ever.
 func refuseUnlessDryrun(row interface{ Scan(dest ...any) error }, live bool) error {
-	if live {
-		return nil
-	}
 	var isCopy bool
 	if err := row.Scan(&isCopy); err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
-	if !isCopy {
+	if !isCopy && !live {
 		return errors.New("the database has no schema dryrun, so it is not a dry-run copy; pass --live to run it on the live database")
 	}
 	return nil
