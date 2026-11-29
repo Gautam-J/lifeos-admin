@@ -57,13 +57,13 @@ Gautam runs these on his iPhone.
 
 1. Safari to `https://lifeos.neoquant.trade`, email code: the page shows
    "LifeOS" and the ping count grows every 30 s for 5 minutes.
-   result: pending
+   result: pass. The count grew by 1 every 30 s.
 2. Share, Add to Home Screen, open the icon: does it ask for the email code?
    Does the page load and the ping count grow?
-   result: pending
+   result: pass. No new email code; the page loads and the count grows.
 3. Close the app, open it again after 1 hour: still logged in?
-   result: pending
+   result: pass. Still logged in.
 4. Subscribe to `lifeos-reminders` in the ntfy iOS app, send a test with
    `Click: https://lifeos.neoquant.trade/t/1`, tap it: Safari opens; does it
    ask for the email code?
-   result: pending
+   result: pass. The tap opens Safari with no email code.
