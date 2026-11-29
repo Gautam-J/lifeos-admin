@@ -13,7 +13,12 @@ Design: `docs/superpowers/specs/2026-11-29-lifeos-admin-design.md`.
 - `make build` builds the web app, then `bin/lifeos-admin`.
 - `make run` serves the app. It needs `LIFEOS_DATABASE_URL`,
   `CF_ACCESS_TEAM`, `LIFEOS_AUD` and `LIFEOS_NTFY_TOKEN` in the environment.
-- `make migrate` applies the migrations to `LIFEOS_MIGRATE_DATABASE_URL`.
+- `make migrate` applies the migrations to `LIFEOS_MIGRATE_DATABASE_URL`. It
+  refuses the live database (ports 5432, 5435, 6543) and any database
+  without a schema `dryrun`; see the go-live runbook for the live run.
+- `scripts/dryrun.sh <copy of main.sqlite>` runs the migrations and the Things
+  backfill on a copy of live in a throwaway container, with the checks of
+  `scripts/checks.sh`, and removes the container. It only reads live.
 - `make install` copies the binary to `/usr/local/bin/lifeos-admin`.
 - `make e2e-server` serves the app on `127.0.0.1:8601` over a fresh test
   database with made-up data, and writes a token to `e2e/.token`. Run
@@ -55,6 +60,40 @@ them. Its audience tag is on the page of the application.
      gives `302` or `401`: Access answers, not the app.
    - `curl -s -o /dev/null -w '%{http_code}' -H 'Cf-Access-Jwt-Assertion: x' http://127.0.0.1:8600/`
      gives `403`.
+
+## Go-live runbook (Task 17)
+
+Do this in one sitting, after a dry run of the same day passes
+(`scripts/dryrun.sh`), and before the new skill zip of Task 16 is uploaded:
+until then the old skill keeps working, because the trigger clears the area
+when it sends both links. Use a fresh copy of the Things export (the export
+folder is read-only; never write there). Keep `<dir>` and the CSV out of git:
+they hold your to-dos.
+
+1. **Backup.** `docker exec supabase-db pg_dump -U supabase_admin -d postgres -n public --no-owner -Fc > ~/backups/lifeos-before-release1-$(date +%F).dump`
+   (a folder outside the repo). Check that the file is not empty.
+2. **Checks before.** `LIFEOS_CHECK_DATABASE_URL=<live url> scripts/checks.sh before <dir>`.
+   It is read-only (every session is `default_transaction_read_only=on`) and it
+   keeps the snapshot as a local file. Compare its numbers with the dry run of
+   the same day: they must be the same unless you changed to-dos in between.
+3. **Migrate.** `LIFEOS_MIGRATE_DATABASE_URL=<live url> bin/lifeos-admin migrate --live`.
+   Take the URL from `deploy/.env` for this one command only (for example in
+   a subshell: `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`).
+   `make migrate` refuses live on purpose. `--live` is the only way to
+   unlock live: no environment variable does.
+4. **Export and backfill.** `python3 -I scripts/things_export.py <copy of main.sqlite> > <csv>`,
+   then `bin/lifeos-admin backfill-things <csv> --live` (same URL as step 3).
+   It runs once: a second run is refused and changes nothing; `--again` (a
+   separate flag from `--live`) runs it one more time.
+5. **Checks after.** `LIFEOS_CHECK_DATABASE_URL=<live url> scripts/checks.sh after --csv <csv> <dir>`.
+   Every line must say `ok`. Compare the counts with the dry run of the same
+   day: to-dos, checklist items, area-fix rows, to-dos by list. The open
+   to-dos by list may differ by the to-dos you finished since the export.
+6. **Deploy.** `make install`, then `sudo systemctl restart lifeos-admin`, and
+   the checks of "First deploy".
+
+To go back (no new writes yet): `migrate down --live` three times, then
+`scripts/checks.sh after --down <dir>`.
 
 ## Spike (2026-11-29)
 
