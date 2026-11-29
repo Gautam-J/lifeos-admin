@@ -1,5 +1,5 @@
 import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, SquareX, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shortDate, timeOfDay, todayIST, whenText } from '../dates'
 import type { Action, Todo } from '../types'
 import { useAct } from '../useAct'
@@ -33,6 +33,7 @@ function useDraft(value: string, save: (v: string) => void) {
 export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   const act = useAct()
   const ref = useRef<HTMLElement>(null)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
   const today = todayIST(new Date())
   const title = useDraft(todo.title, (v) => v.trim() && act(todo, { type: 'title', value: v }))
   const notes = useDraft(todo.notes, (v) => act(todo, { type: 'notes', value: v }))
@@ -52,13 +53,20 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
     notes.save()
     onClose()
   }
+  // Esc closes the card wherever the focus is (Safari leaves it on <body>
+  // after a click), unless a sheet is up: Esc is the sheet's then.
+  const closeRef = useRef(close)
+  useLayoutEffect(() => {
+    closeRef.current = close
+  })
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog]') && closeRef.current()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   const pick = (a: Action) => {
     if (a.type !== 'remind') setSheet(null)
     act(todo, a) // a new When day moves the reminder with it (ruling R25, in the rules)
-  }
-  const onKeyDown = (e: KeyboardEvent) => {
-    // Esc inside a sheet (a portal, outside the card's DOM) is the sheet's; the bar is inside the card.
-    if (e.key === 'Escape' && !sheet && ref.current?.contains(e.target as Node)) close()
   }
 
   return (
@@ -68,7 +76,6 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
         ref={ref}
         tabIndex={-1}
         aria-label={`To-do: ${todo.title}`}
-        onKeyDown={onKeyDown}
         data-card className="relative z-30 -mx-4 my-2 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3 outline-none"
       >
         <div className="flex items-start">
@@ -82,13 +89,14 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               e.preventDefault()
-              e.currentTarget.blur()
+              notesRef.current?.focus() // the title saves on blur; the focus stays in the card
             }}
             onBlur={title.save}
             className="mt-[11px] min-w-0 flex-1 resize-none bg-transparent text-[17px] leading-[22px] outline-none [field-sizing:content]"
           />
         </div>
         <textarea
+          ref={notesRef}
           aria-label="Notes"
           placeholder="Notes"
           rows={1}

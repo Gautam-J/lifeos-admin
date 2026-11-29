@@ -17,7 +17,7 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
   return (
     <div className="flex min-h-11 items-center">
       <TodoCheckbox todo={todo} />
-      <button type="button" onClick={onOpen} className={`min-w-0 flex-1 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}>
+      <button type="button" data-todo={todo.id} onClick={onOpen} className={`min-w-0 flex-1 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}>
         <span className="flex items-center gap-1 text-[17px] leading-[22px]">
           <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
           <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
@@ -80,7 +80,14 @@ export function TodoList({ todos, showArea }: { todos: Todo[]; showArea?: boolea
       {todos.map((t) => (
         <li key={t.id} className={t.id < 0 ? 'pointer-events-none' : undefined}>
           {keep?.open === t.id ? (
-            <TodoCard todo={t} onClose={() => keep.setOpen(null)} />
+            <TodoCard
+              todo={t}
+              onClose={() => {
+                keep.setOpen(null)
+                // The focus goes back to the row, or to the screen's title when the row has left the list.
+                requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus())
+              }}
+            />
           ) : (
             <TodoRow todo={t} showArea={showArea} onOpen={() => keep?.setOpen(t.id)} />
           )}

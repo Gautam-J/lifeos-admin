@@ -78,7 +78,16 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: b
   const when = whenText(todo, today)
   const time = todo.remind_at && timeOfDay(todo.remind_at)
   return (
-    <Sheet title="When?" open={open} onClose={onClose}>
+    <Sheet
+      title="When?"
+      open={open}
+      onClose={onClose}
+      onEscape={(e) => {
+        if (!wheel) return
+        e.preventDefault() // Esc closes the wheel only
+        setWheel(false)
+      }}
+    >
       <div className="overflow-y-auto px-5">
         <SheetRow icon={<ListIcon name="today" size={24} />} label="Today" checked={when === 'Today'} onClick={() => onPick({ type: 'when', kind: 'today' })} />
         <div className="mt-3">

@@ -7,13 +7,27 @@ import { Drawer } from 'vaul'
 // Radix): it takes and traps the focus (without autoFocus vaul leaves it
 // outside), its title names it, and Esc, ✕ or a tap outside closes it. No
 // drag closes it, so the lists and the time wheel inside scroll freely.
-export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose(): void; children: ReactNode }) {
+// onEscape may preventDefault to keep the sheet open (the When sheet closes its time wheel first).
+export function Sheet({
+  title,
+  open,
+  onClose,
+  onEscape,
+  children,
+}: {
+  title: string
+  open: boolean
+  onClose(): void
+  onEscape?(e: KeyboardEvent): void
+  children: ReactNode
+}) {
   return (
     <Drawer.Root open={open} onOpenChange={(o) => !o && onClose()} handleOnly autoFocus>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Drawer.Content
           aria-describedby={undefined}
+          onEscapeKeyDown={onEscape}
           // Slide in from below the screen, not from just below the card; no
           // ::after (vaul's cover for a drag past the bottom edge of a full-width sheet).
           style={{ '--initial-transform': '100vh' } as CSSProperties}
