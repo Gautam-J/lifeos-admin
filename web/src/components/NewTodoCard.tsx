@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { today } from '../actions'
 import { createTodo } from '../api'
 import type { Target, Todo } from '../types'
@@ -8,6 +8,26 @@ import { ListIcon } from './ListIcon'
 import { showToast } from './Toast'
 
 let temps = 0
+
+// Drafts the server refused, per target, oldest first, until a card takes
+// them back; and how many new to-do cards of each target are open.
+type Draft = { title: string; notes: string }
+const failed = new Map<string, Draft[]>()
+const cards = new Map<string, number>()
+let version = 0
+const listeners = new Set<() => void>()
+const changed = () => {
+  version++
+  listeners.forEach((l) => l())
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+function take(k: string) {
+  failed.get(k)?.shift()
+  changed()
+}
 
 // The query whose screen shows new to-dos of target; the server puts them last (no sort_order).
 const keyOf = (t: Target): QueryKey => (t.kind === 'area' || t.kind === 'project' ? [t.kind, t.id] : ['list', t.kind])
@@ -41,13 +61,22 @@ function draftTodo(title: string, notes: string, target: Target): Todo {
 // Enter (the keyboard's ✓) adds the to-do to the list at once and leaves the
 // card empty for the next one; Esc or a tap outside closes it, keeping what
 // was typed. When the server refuses, the row goes, a toast says so, and the
-// text comes back into the card if it is still open and empty.
+// draft waits: it shows in this card (or the next one of this target) once
+// the card is empty, one at a time, never mixed into a draft being typed.
+// Editing it takes it into the card; Enter sends it again.
 export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void }) {
   const qc = useQueryClient()
   const key = keyOf(target)
+  const k = JSON.stringify(target)
   const ref = useRef<HTMLTextAreaElement>(null)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
+  useSyncExternalStore(subscribe, () => version)
+  const back = !title && !notes ? failed.get(k)?.[0] : undefined // a refused draft, shown while the card is empty
+  useEffect(() => {
+    cards.set(k, (cards.get(k) ?? 0) + 1)
+    return () => void cards.set(k, cards.get(k)! - 1)
+  }, [k])
   const { mutate } = useMutation({
     mutationFn: (t: Todo) => createTodo(t.title, t.notes, target),
     onMutate: async (t: Todo) => {
@@ -57,7 +86,9 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
     onSuccess: (saved, t) => edit(qc, key, (rows) => rows.map((r) => (r.id === t.id ? saved : r))),
     onError: (_e, t) => {
       edit(qc, key, (rows) => rows.filter((r) => r.id !== t.id))
-      showToast("Couldn't save. Try again.")
+      failed.set(k, [...(failed.get(k) ?? []), { title: t.title, notes: t.notes }])
+      changed()
+      showToast(cards.get(k) ? "Couldn't save. Try again." : `Couldn't save “${t.title}”. Tap + to try again.`)
     },
     onSettled: () => refetchWhenIdle(qc),
   })
@@ -65,15 +96,20 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
     ref.current?.scrollIntoView({ block: 'nearest' })
   }, [])
 
+  // Typing in a shown draft takes it into the card.
+  const change = (field: 'title' | 'notes', value: string) => {
+    if (back) {
+      take(k)
+      setTitle(back.title)
+      setNotes(back.notes)
+    }
+    ;(field === 'title' ? setTitle : setNotes)(value)
+  }
   const save = () => {
-    if (!title.trim()) return
-    const t = draftTodo(title.trim(), notes, target)
-    mutate(t, {
-      onError: () => {
-        setTitle((s) => s || t.title)
-        setNotes((s) => s || t.notes)
-      },
-    })
+    const d = back ?? { title, notes }
+    if (!d.title.trim()) return
+    if (back) take(k)
+    mutate(draftTodo(d.title.trim(), d.notes, target))
     if (target.kind === 'inbox' && !location.pathname.startsWith('/inbox')) showToast('Added to the Inbox.')
     setTitle('')
     setNotes('')
@@ -90,7 +126,8 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
       <section
         aria-label="New To-Do"
         onKeyDown={(e) => e.key === 'Escape' && close()}
-        data-card className="relative z-30 -mx-4 mt-5 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3"
+        data-card
+        className="relative z-30 -mx-4 mt-5 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3"
       >
         <div className="flex items-start">
           <span aria-hidden="true" className="-mr-1 -ml-[11px] grid size-11 shrink-0 place-items-center">
@@ -103,8 +140,8 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
             placeholder="New To-Do"
             rows={1}
             enterKeyHint="done"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            value={back?.title ?? title}
+            onChange={(e) => change('title', e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               e.preventDefault()
@@ -117,8 +154,8 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
           aria-label="Notes"
           placeholder="Notes"
           rows={1}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          value={back?.notes ?? notes}
+          onChange={(e) => change('notes', e.target.value)}
           className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-[#717782] [field-sizing:content]"
         />
         <div className="mt-[35px] ml-[34px] flex h-11 items-center gap-1.5 text-[16px]">
