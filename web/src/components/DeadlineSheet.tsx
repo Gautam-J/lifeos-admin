@@ -14,7 +14,7 @@ export function DeadlineSheet({ todo, open, onClose, onPick }: { todo: Todo; ope
           <button
             type="button"
             onClick={() => onPick({ type: 'deadline', date: null })}
-            className="h-10 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]"
+            className="h-11 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]"
           >
             Remove deadline
           </button>

@@ -118,7 +118,7 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: b
         )}
       </div>
       <div className="shrink-0 px-4 pt-4 pb-4">
-        <button type="button" onClick={() => onPick({ type: 'when', kind: 'clear' })} className="h-10 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]">
+        <button type="button" onClick={() => onPick({ type: 'when', kind: 'clear' })} className="h-11 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]">
           Clear
         </button>
       </div>
