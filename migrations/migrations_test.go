@@ -364,14 +364,17 @@ func areaIs(t *testing.T, db *pgxpool.Pool, id int64) *int64 {
 	return a
 }
 
-// seedChecklists seeds to-dos 1 (two items, the second done), 2 (no items)
-// and 3 (three items out of alphabetical order). It must run before 00003.
+// seedChecklists seeds to-dos 1 (two items, the second done), 2 (no items),
+// 3 (three items out of alphabetical order) and 4 (fractional done_at: 6
+// decimals, which must round-trip, and 7, which rounds to the microsecond).
+// It must run before 00003.
 func seedChecklists(t *testing.T, db *sql.DB) {
 	t.Helper()
 	if _, err := db.Exec(`insert into todos (id, title, checklist) overriding system value values
 		(1, 'one', '[{"title":"a","done":false,"done_at":null},{"title":"b","done":true,"done_at":1700000000}]'),
 		(2, 'two', '[]'),
-		(3, 'three', '[{"title":"c","done":true,"done_at":1700000123},{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null}]')`); err != nil {
+		(3, 'three', '[{"title":"c","done":true,"done_at":1700000123},{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null}]'),
+		(4, 'four', '[{"title":"p","done":true,"done_at":1656003108.634349},{"title":"q","done":true,"done_at":1656003108.6343498}]')`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -415,6 +418,7 @@ func TestChecklistCopiedInOrder(t *testing.T) {
 	want := []item{
 		{1, "a", false, "", 0}, {1, "b", true, "1700000000.000000", 1},
 		{3, "c", true, "1700000123.000000", 0}, {3, "a", false, "", 1}, {3, "b", false, "", 2},
+		{4, "p", true, "1656003108.634349", 0}, {4, "q", true, "1656003108.634350", 1},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("checklist_items = %v, want %v", got, want)
@@ -452,6 +456,8 @@ func TestChecklistDownRebuildsJSON(t *testing.T) {
 		1: `[{"title":"a","done":false,"done_at":null},{"title":"b","done":true,"done_at":1700000000}]`,
 		2: `[]`,
 		3: `[{"title":"c","done":true,"done_at":1700000123},{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null}]`,
+		// 6 decimals come back as they went in; 7 decimals rounded to the microsecond.
+		4: `[{"title":"p","done":true,"done_at":1656003108.634349},{"title":"q","done":true,"done_at":1656003108.63435}]`,
 	} {
 		var eq bool
 		var doneAt sql.NullString
@@ -467,6 +473,13 @@ func TestChecklistDownRebuildsJSON(t *testing.T) {
 		if id == 1 && doneAt.String != "1700000000" {
 			t.Errorf("done_at of to-do 1 item b = %q, want 1700000000", doneAt.String)
 		}
+	}
+	var d0, d1 string
+	if err := db.QueryRow(`select checklist->0->>'done_at', checklist->1->>'done_at' from todos where id = 4`).Scan(&d0, &d1); err != nil {
+		t.Fatal(err)
+	}
+	if d0 != "1656003108.634349" || d1 != "1656003108.63435" {
+		t.Errorf("fractional done_at of to-do 4 = %s, %s; want 1656003108.634349, 1656003108.63435", d0, d1)
 	}
 	var n int
 	if err := db.QueryRow(`select count(*) from pg_class where relname = 'checklist_items'`).Scan(&n); err != nil || n != 0 {
@@ -489,13 +502,13 @@ func TestChecklistTableShape(t *testing.T) {
 	var policies, idx, touch int
 	if err := admin.QueryRow(ctx, `select
 		(select relrowsecurity from pg_class where oid = 'public.checklist_items'::regclass),
-		(select count(*) from pg_policies where tablename = 'checklist_items'),
+		(select count(*) from pg_policies where tablename = 'checklist_items' and roles && '{public,anon,authenticated}'::name[]),
 		(select count(*) from pg_indexes where tablename = 'checklist_items' and indexdef like '%(todo_id, sort_order)%'),
 		(select count(*) from pg_trigger where tgrelid = 'public.checklist_items'::regclass and tgname = 'touch')`).Scan(&rls, &policies, &idx, &touch); err != nil {
 		t.Fatal(err)
 	}
 	if !rls || policies != 0 || idx != 1 || touch != 1 {
-		t.Errorf("rls=%v policies=%d index=%d touch=%d; want true 0 1 1", rls, policies, idx, touch)
+		t.Errorf("rls=%v policies for public/anon/authenticated=%d index=%d touch=%d; want true 0 1 1", rls, policies, idx, touch)
 	}
 
 	// The touch trigger bumps updated_at.
@@ -549,5 +562,70 @@ func TestAnonSeesNoChecklist(t *testing.T) {
 	}
 	if err := conn.QueryRow(ctx, `select count(*) from checklist_items`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("admin sees %d checklist rows, err %v; want 1", n, err)
+	}
+}
+
+// A checklist that cannot be copied exactly aborts Up and leaves the JSON as it was.
+func TestChecklistBadItemAbortsUp(t *testing.T) {
+	for name, bad := range map[string]string{
+		"done null":     `[{"title":"a","done":null,"done_at":null}]`,
+		"extra key":     `[{"title":"a","done":false,"done_at":null,"note":"x"}]`,
+		"not an object": `["a"]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := testdb.Baseline(t)
+			ctx := context.Background()
+			if err := migrations.UpTo(ctx, db, 2); err != nil {
+				t.Fatal(err)
+			}
+			seedChecklists(t, db)
+			if _, err := db.Exec(`insert into todos (id, title, checklist) overriding system value values (9, 'bad', $1)`, bad); err != nil {
+				t.Fatal(err)
+			}
+			if err := migrations.UpTo(ctx, db, 3); err == nil {
+				t.Fatal("Up accepted a checklist it cannot copy exactly")
+			}
+			var kept bool
+			if err := db.QueryRow(`select checklist = $1::jsonb from todos where id = 9`, bad).Scan(&kept); err != nil || !kept {
+				t.Errorf("todos.checklist after the failed Up: kept=%v, err=%v", kept, err)
+			}
+			var n int
+			if err := db.QueryRow(`select count(*) from pg_class where relname = 'checklist_items'`).Scan(&n); err != nil || n != 0 {
+				t.Errorf("checklist_items relations after the failed Up = %d, %v; want 0", n, err)
+			}
+		})
+	}
+}
+
+// Down rebuilds from the table as it is then, not as it was after Up.
+func TestChecklistDownUsesCurrentRows(t *testing.T) {
+	db := testdb.Baseline(t)
+	ctx := context.Background()
+	if err := migrations.UpTo(ctx, db, 2); err != nil {
+		t.Fatal(err)
+	}
+	seedChecklists(t, db)
+	if err := migrations.UpTo(ctx, db, 3); err != nil {
+		t.Fatal(err)
+	}
+	// Move "c" of to-do 3 to the end; add an item to to-do 2.
+	if _, err := db.Exec(`update checklist_items set sort_order = 5 where todo_id = 3 and title = 'c'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`insert into checklist_items (todo_id, title, done, done_at, sort_order)
+		values (2, 'new', true, to_timestamp(1700000500), 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.DownTo(ctx, db, 2); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int]string{
+		2: `[{"title":"new","done":true,"done_at":1700000500}]`,
+		3: `[{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null},{"title":"c","done":true,"done_at":1700000123}]`,
+	} {
+		var eq bool
+		if err := db.QueryRow(`select checklist = $2::jsonb from todos where id = $1`, id, want).Scan(&eq); err != nil || !eq {
+			t.Errorf("to-do %d checklist differs from %s (err %v)", id, want, err)
+		}
 	}
 }

@@ -17,6 +17,22 @@ create trigger touch before update on public.checklist_items
 -- No policy: only roles that bypass row security (the owner) see rows.
 alter table public.checklist_items enable row level security;
 
+-- The copy keeps only title, done and done_at: refuse an item with anything
+-- else, so that dropping the column never loses data.
+-- +goose StatementBegin
+do $$
+declare bad bigint;
+begin
+  select count(*) into bad
+    from public.todos t, jsonb_array_elements(t.checklist) as e(item)
+    where jsonb_typeof(e.item) <> 'object'
+       or exists (select 1 from jsonb_object_keys(e.item) k where k not in ('title', 'done', 'done_at'));
+  if bad > 0 then
+    raise exception 'checklist copy: % items are not objects or have keys other than title, done, done_at', bad;
+  end if;
+end $$;
+-- +goose StatementEnd
+
 -- The array position is the order; done_at is a number of Unix seconds.
 insert into public.checklist_items (todo_id, title, done, done_at, sort_order)
   select t.id, e.item->>'title', (e.item->>'done')::boolean,
@@ -49,7 +65,8 @@ update public.todos t set checklist = c.items
     select todo_id, jsonb_agg(jsonb_build_object(
         'title', title,
         'done', done,
-        -- trim_scale: 1700000000, not 1700000000.000000
+        -- trim_scale: 1700000000, not 1700000000.000000. timestamptz keeps
+        -- microseconds, so values come back rounded to the microsecond.
         'done_at', trim_scale(extract(epoch from done_at))
       ) order by sort_order, id) as items
     from public.checklist_items group by todo_id
