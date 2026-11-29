@@ -16,6 +16,14 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Supabase gives anon and authenticated every right on each new table, sequence
+-- and function in schema public (default privileges of supabase_admin and
+-- postgres on the live server). Emulate that for the role that runs the
+-- migrations here, so a migration must revoke what it does not want to expose.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated;
+
 SET client_min_messages = warning;
 
 CREATE OR REPLACE FUNCTION public.touch_updated_at()
