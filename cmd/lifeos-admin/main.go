@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,10 +17,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
 	"github.com/Gautam-J/lifeos-admin/internal/web"
+	"github.com/Gautam-J/lifeos-admin/migrations"
 	webui "github.com/Gautam-J/lifeos-admin/web"
 )
 
@@ -35,7 +38,7 @@ func main() {
 	case "serve":
 		err = serve()
 	case "migrate":
-		err = migrate()
+		err = migrate(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "lifeos-admin: unknown command %q\n\n", os.Args[1])
 		usage()
@@ -50,8 +53,9 @@ func main() {
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: lifeos-admin <command>")
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "  serve     serve the app on "+listenAddr)
-	fmt.Fprintln(os.Stderr, "  migrate   apply the migrations to LIFEOS_MIGRATE_DATABASE_URL")
+	fmt.Fprintln(os.Stderr, "  serve          serve the app on "+listenAddr)
+	fmt.Fprintln(os.Stderr, "  migrate        apply the migrations to LIFEOS_MIGRATE_DATABASE_URL")
+	fmt.Fprintln(os.Stderr, "  migrate down   revert the newest migration")
 }
 
 // requireEnv returns the values of the named variables, in order. It fails
@@ -126,7 +130,51 @@ func serve() error {
 	return nil
 }
 
-// migrate has nothing to apply until the first migration exists.
-func migrate() error {
-	return errors.New("no migrations yet")
+// migrateDirection reads the arguments after "migrate": none means up, "down"
+// means revert one step.
+func migrateDirection(args []string) (down bool, err error) {
+	switch {
+	case len(args) == 0:
+		return false, nil
+	case len(args) == 1 && args[0] == "down":
+		return true, nil
+	}
+	return false, fmt.Errorf("unexpected arguments %q; use \"migrate\" or \"migrate down\"", args)
+}
+
+func migrate(args []string) error {
+	down, err := migrateDirection(args)
+	if err != nil {
+		return err
+	}
+	env, err := requireEnv(os.Getenv, "LIFEOS_MIGRATE_DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("pgx", env[0])
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer db.Close()
+
+	ctx := context.Background()
+	if down {
+		result, err := migrations.Down(ctx, db)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("reverted %d %s\n", result.Source.Version, result.Source.Path)
+		return nil
+	}
+	results, err := migrations.Up(ctx, db)
+	if err != nil {
+		return err
+	}
+	for _, r := range results {
+		fmt.Printf("applied %d %s\n", r.Source.Version, r.Source.Path)
+	}
+	if len(results) == 0 {
+		fmt.Println("nothing to apply")
+	}
+	return nil
 }

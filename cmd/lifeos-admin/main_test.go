@@ -53,3 +53,21 @@ func TestRequireEnv(t *testing.T) {
 		}
 	})
 }
+
+func TestMigrateDirection(t *testing.T) {
+	for _, tc := range []struct {
+		args    []string
+		down    bool
+		wantErr bool
+	}{
+		{nil, false, false},
+		{[]string{"down"}, true, false},
+		{[]string{"up"}, false, true},
+		{[]string{"down", "extra"}, false, true},
+	} {
+		down, err := migrateDirection(tc.args)
+		if (err != nil) != tc.wantErr || down != tc.down {
+			t.Errorf("migrateDirection(%q) = %v, %v; want %v, error %v", tc.args, down, err, tc.down, tc.wantErr)
+		}
+	}
+}
