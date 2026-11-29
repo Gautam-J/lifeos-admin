@@ -1,0 +1,44 @@
+import { useQuery } from '@tanstack/react-query'
+import { Box, Circle } from 'lucide-react'
+import { Link } from 'react-router'
+import { Screen } from '../components/Screen'
+import { TodoList } from '../components/TodoRow'
+import { areaQuery } from '../queries'
+import { KeepProvider, useKeep } from '../useAct'
+
+const GRAY = '#6e7178'
+
+// An area: its own to-dos, then each of its projects with its to-dos.
+export default function AreaScreen({ id }: { id: number }) {
+  const { data } = useQuery(areaQuery(id))
+  const [rows = [], keep] = useKeep(data && [...data.todos, ...data.projects.flatMap((p) => p.todos)])
+  const inProjects = new Set(data?.projects.map((p) => p.project.id))
+  return (
+    <Screen
+      title={data ? `${data.area.emoji} ${data.area.name}`.trim() : ''}
+      icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
+    >
+      <KeepProvider value={keep}>
+        <div className="mt-5">
+          <TodoList todos={rows.filter((t) => !inProjects.has(t.project_id ?? 0))} />
+        </div>
+        {data?.projects.map(({ project }) => (
+          <section key={project.id} aria-label={project.name} className="mt-8">
+            <h2>
+              <Link
+                to={`/project/${project.id}`}
+                className="flex h-11 items-center gap-2.5 border-b border-[#26282d] text-[17px] font-semibold active:bg-white/10"
+              >
+                <Circle size={20} color={GRAY} strokeWidth={2} className="shrink-0" />
+                <span className="truncate">{project.name}</span>
+              </Link>
+            </h2>
+            <div className="mt-1">
+              <TodoList todos={rows.filter((t) => t.project_id === project.id)} />
+            </div>
+          </section>
+        ))}
+      </KeepProvider>
+    </Screen>
+  )
+}

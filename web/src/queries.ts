@@ -1,4 +1,4 @@
-import { QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
 import { getArea, getList, getProject, getSidebar, getTodo, search, type ListName } from './api'
 import { showToast } from './components/Toast'
 
@@ -14,6 +14,15 @@ export const queryClient = new QueryClient({
 
 export const sidebarQuery = () => queryOptions({ queryKey: ['sidebar'], queryFn: getSidebar })
 export const listQuery = (name: ListName) => queryOptions({ queryKey: ['list', name], queryFn: () => getList(name) })
+// The Logbook comes in pages of 100. The key holds how many pages are shown,
+// so a refetch reloads them all, and the old pages stay up while more load.
+// The count is a string so the key has the type of listQuery's.
+export const logbookQuery = (pages: number) =>
+  queryOptions({
+    queryKey: ['list', 'logbook', String(pages)],
+    queryFn: async () => (await Promise.all(Array.from({ length: pages }, (_, i) => getList('logbook', i * 100)))).flat(),
+    placeholderData: keepPreviousData,
+  })
 export const areaQuery = (id: number) => queryOptions({ queryKey: ['area', id], queryFn: () => getArea(id) })
 export const projectQuery = (id: number) => queryOptions({ queryKey: ['project', id], queryFn: () => getProject(id) })
 export const todoQuery = (id: number) => queryOptions({ queryKey: ['todo', id], queryFn: () => getTodo(id) })

@@ -1,0 +1,129 @@
+import { MutationObserver, QueryClient } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, ApiError } from './api'
+import { showToast } from './components/Toast'
+import { showUndo } from './components/UndoBar'
+import type { Todo } from './types'
+import { actOptions, withKept, type Keep } from './useAct'
+
+vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), act: vi.fn() }))
+vi.mock('./components/Toast', () => ({ showToast: vi.fn() }))
+vi.mock('./components/UndoBar', () => ({ showUndo: vi.fn() }))
+
+const todo = (id: number, extra: Partial<Todo> = {}): Todo => ({
+  id,
+  title: `To-do ${id}`,
+  notes: '',
+  list: 'anytime',
+  status: 'open',
+  area_id: null,
+  project_id: null,
+  start_on: '2026-11-29',
+  due_on: null,
+  remind_at: null,
+  done_at: null,
+  trashed: false,
+  sort_order: id,
+  checklist_total: 0,
+  created_at: '2026-11-01T00:00:00Z',
+  ...extra,
+})
+
+// A request that answers only when the test says so.
+function pending() {
+  let reject!: (e: unknown) => void
+  vi.mocked(act).mockReturnValueOnce(new Promise<Todo>((_, r) => (reject = r)))
+  return (e: unknown) => reject(e)
+}
+
+describe('useAct', () => {
+  let qc: QueryClient
+  beforeEach(() => {
+    vi.clearAllMocks()
+    qc = new QueryClient()
+  })
+  const run = (t: Todo, type: 'complete' | 'reopen' | 'trash', keep: Keep | null = null) =>
+    new MutationObserver(qc, actOptions(qc, keep)).mutate({ todo: t, action: { type } }).catch(() => {})
+  const status = (key: unknown[], id = 1) => (qc.getQueryData<Todo[]>(key) ?? []).find((t) => t.id === id)?.status
+
+  it('ticks at once and rolls back with a message when the server refuses', async () => {
+    qc.setQueryData(['list', 'today'], [todo(1), todo(2)])
+    const refuse = pending()
+
+    const done = run(todo(1), 'complete')
+    await vi.waitFor(() => expect(status(['list', 'today'])).toBe('done'))
+    expect(showToast).not.toHaveBeenCalled()
+
+    refuse(new ApiError(500, 'boom'))
+    await done
+    expect(status(['list', 'today'])).toBe('open')
+    expect(status(['list', 'today'], 2)).toBe('open')
+    expect(showToast).toHaveBeenCalledWith("Couldn't save. Try again.")
+  })
+
+  it('changes every cached screen that holds the to-do, and only the to-do', async () => {
+    const t = todo(5, { area_id: 5, project_id: 5 })
+    qc.setQueryData(['list', 'upcoming'], [t])
+    qc.setQueryData(['area', 5], { area: { id: 5, name: 'A', emoji: '', projects: [] }, todos: [t], projects: [{ project: { id: 5 }, todos: [t] }] })
+    qc.setQueryData(['project', 5], { project: { id: 5, name: 'P', area_id: 5, status: 'active' }, todos: [t] })
+    qc.setQueryData(['todo', 5], { todo: t, checklist: [] })
+    const untouched = [todo(6)]
+    qc.setQueryData(['list', 'inbox'], untouched)
+    const refuse = pending()
+
+    const done = run(t, 'complete')
+    await vi.waitFor(() => expect(status(['list', 'upcoming'], 5)).toBe('done'))
+    const area = qc.getQueryData<{ area: { id: number }; todos: Todo[]; projects: { project: { id: number }; todos: Todo[] }[] }>(['area', 5])!
+    expect([area.todos[0].status, area.projects[0].todos[0].status, area.area.id, area.projects[0].project.id]).toEqual(['done', 'done', 5, 5])
+    expect(qc.getQueryData<{ todos: Todo[] }>(['project', 5])!.todos[0].status).toBe('done')
+    expect(qc.getQueryData<{ todo: Todo }>(['todo', 5])!.todo.status).toBe('done')
+    expect(qc.getQueryData(['list', 'inbox'])).toBe(untouched)
+
+    refuse(new ApiError(0, 'network error'))
+    await done
+    expect(qc.getQueryData<{ todo: Todo }>(['todo', 5])!.todo.status).toBe('open')
+    expect(qc.getQueryData<{ todos: Todo[] }>(['area', 5])!.todos[0].status).toBe('open')
+  })
+
+  it('keeps a ticked row on its screen after the refetch drops it, and rolls the screen back too', async () => {
+    const kept = new Map()
+    const keep: Keep = { shown: [todo(1), todo(2)], kept, set: (id, k) => (k ? kept.set(id, k) : kept.delete(id)) }
+    vi.mocked(act).mockResolvedValueOnce(todo(2, { status: 'done' }))
+    await run(todo(2), 'complete', keep)
+    expect(withKept([todo(1)], kept).map((t) => [t.id, t.status])).toEqual([
+      [1, 'open'],
+      [2, 'done'],
+    ])
+
+    const refuse = pending()
+    const done = run(kept.get(2).todo, 'reopen', keep)
+    await vi.waitFor(() => expect(kept.get(2).todo.status).toBe('open'))
+    refuse(new ApiError(500, 'boom'))
+    await done
+    expect(kept.get(2).todo.status).toBe('done')
+  })
+  it('offers Undo after a trash, and takes it back when the trash fails', async () => {
+    const refuse = pending()
+    const done = run(todo(1), 'trash')
+    await vi.waitFor(() => expect(showUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 1, trashed: true })))
+    refuse(new ApiError(500, 'boom'))
+    await done
+    expect(showUndo).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('withKept', () => {
+  it('puts the kept rows back where they were, and a present row wins', () => {
+    const kept = new Map([
+      [1, { todo: todo(1, { status: 'done' }), index: 0 }],
+      [3, { todo: todo(3, { status: 'done' }), index: 2 }],
+      [4, { todo: todo(4, { status: 'done' }), index: 9 }],
+    ])
+    expect(withKept([todo(2), todo(3)], kept).map((t) => [t.id, t.status])).toEqual([
+      [1, 'done'],
+      [2, 'open'],
+      [3, 'open'],
+      [4, 'done'],
+    ])
+  })
+})

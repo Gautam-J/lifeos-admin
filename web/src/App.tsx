@@ -1,14 +1,17 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft } from 'lucide-react'
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore, type ComponentType } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import type { ListName } from './api'
-import { LIST_TITLES, ListIcon } from './components/ListIcon'
+import { LIST_TITLES } from './components/ListIcon'
+import { Screen } from './components/Screen'
 import { Toast } from './components/Toast'
+import { UndoBar } from './components/UndoBar'
 import { useLiveRefresh } from './events'
-import { areaQuery, listQuery, projectQuery } from './queries'
+import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
-import type { Todo } from './types'
+import ListScreen from './screens/ListScreen'
+import ProjectScreen from './screens/ProjectScreen'
+import Upcoming from './screens/Upcoming'
 
 const LISTS = Object.keys(LIST_TITLES) as ListName[]
 
@@ -37,41 +40,10 @@ function Layout() {
   )
 }
 
-// shortcut: plain screens until the lists (Task 12) and the card, search and link screens (Task 13) replace them.
-function Placeholder({ title, icon, todos }: { title: string; icon?: ReactNode; todos?: Todo[] }) {
-  return (
-    <div className="mx-auto max-w-2xl pt-[calc(env(safe-area-inset-top)+12px)] pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)] pb-[calc(env(safe-area-inset-bottom)+88px)]">
-      <Link to="/" aria-label="Back" className="grid size-11 place-items-center rounded-full bg-[#1c1d21] min-[900px]:hidden">
-        <ChevronLeft size={26} />
-      </Link>
-      <h1 className="mt-6 flex items-center gap-2.5 text-[26px] font-bold min-[900px]:mt-10">
-        {icon}
-        {title}
-      </h1>
-      <ul className="mt-6">
-        {todos?.map((t) => (
-          <li key={t.id} className="flex h-11 items-center truncate text-[17px]">
-            {t.title}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function ListRoute({ name }: { name: ListName }) {
-  const { data } = useQuery(listQuery(name))
-  return <Placeholder title={LIST_TITLES[name]} icon={<ListIcon name={name} size={28} />} todos={data} />
-}
-
-function AreaRoute() {
-  const { data } = useQuery(areaQuery(Number(useParams().id)))
-  return <Placeholder title={data ? `${data.area.emoji} ${data.area.name}`.trim() : ''} todos={data?.todos} />
-}
-
-function ProjectRoute() {
-  const { data } = useQuery(projectQuery(Number(useParams().id)))
-  return <Placeholder title={data?.project.name ?? ''} todos={data?.todos} />
+// A new screen for each id, so the rows kept on one area or project never show on the next.
+function ById({ screen: S }: { screen: ComponentType<{ id: number }> }) {
+  const id = Number(useParams().id)
+  return <S key={id} id={id} />
 }
 
 export default function App() {
@@ -82,16 +54,18 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={null} />
           {LISTS.map((name) => (
-            <Route key={name} path={name} element={<ListRoute name={name} />} />
+            <Route key={name} path={name} element={name === 'upcoming' ? <Upcoming /> : <ListScreen key={name} name={name} />} />
           ))}
-          <Route path="area/:id" element={<AreaRoute />} />
-          <Route path="project/:id" element={<ProjectRoute />} />
-          <Route path="search" element={<Placeholder title="Quick Find" />} />
-          <Route path="t/:id" element={<Placeholder title="To-Do" />} />
+          <Route path="area/:id" element={<ById screen={AreaScreen} />} />
+          <Route path="project/:id" element={<ById screen={ProjectScreen} />} />
+          {/* shortcut: empty screens until Task 13 builds Quick Find and the to-do link */}
+          <Route path="search" element={<Screen title="Quick Find" />} />
+          <Route path="t/:id" element={<Screen title="To-Do" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
       <Toast />
+      <UndoBar />
     </>
   )
 }
