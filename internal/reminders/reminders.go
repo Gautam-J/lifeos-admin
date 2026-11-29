@@ -24,22 +24,44 @@ type Sender interface {
 
 const (
 	// A reminder later than this (the Pi was down) is marked notified, not sent.
-	maxLate     = 12 * time.Hour
-	batchSize   = 20
+	maxLate   = 12 * time.Hour
+	batchSize = 20
+	// One send, and one database call after a send, may take this long.
 	sendTimeout = 10 * time.Second
+	// A tick starts no send after this long, so a hung ntfy cannot hold the
+	// row locks (and the pool connection) for batchSize * sendTimeout.
+	tickWindow = 20 * time.Second
+	// Rollback and the fallback update after a failed tick.
+	cleanupTimeout = 5 * time.Second
 )
+
+// sendWindow is tickWindow; tests shorten it.
+var sendWindow = tickWindow
 
 // Tick sends the reminders due at now, in one transaction. The rows stay
 // locked (skip locked) from the select to the commit, so a second Tick at
 // the same time sees none of them and nothing is sent twice. A failed send
 // leaves its row for the next tick and does not stop the others.
+//
+// Once ctx ends (shutdown) or the tick's send window has passed, no new send
+// starts; a send that is under way, and the updates after it, are not cut by
+// ctx, so a reminder that ntfy took is always recorded.
 func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sent, skipped int, err error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
-	// After the commit this does nothing.
-	defer tx.Rollback(context.WithoutCancel(ctx))
+	base := context.WithoutCancel(ctx)
+	deadline := time.Now().Add(sendWindow)
+	var sentIDs []int64
+	defer func() {
+		rollbackCtx, cancel := context.WithTimeout(base, cleanupTimeout)
+		defer cancel()
+		tx.Rollback(rollbackCtx) // after the commit this does nothing
+		if err != nil && len(sentIDs) > 0 {
+			recordSent(base, pool, sentIDs, now)
+		}
+	}()
 
 	rows, err := tx.Query(ctx, `
 		select id, title, remind_at from todos
@@ -59,8 +81,7 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 	}
 
 	for _, r := range due {
-		// On shutdown, stop sending but still commit what was sent.
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
 			break
 		}
 		late := now.Sub(r.RemindAt)
@@ -68,7 +89,7 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 			slog.Warn("reminders: too late, marked without sending", "id", r.ID, "minutes_late", int(late.Minutes()))
 			skipped++
 		} else {
-			sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+			sendCtx, cancel := context.WithDeadline(base, minTime(time.Now().Add(sendTimeout), deadline))
 			err := s.Send(sendCtx, r)
 			cancel()
 			if err != nil {
@@ -77,16 +98,39 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 			}
 			slog.Info("reminders: sent", "id", r.ID, "minutes_late", int(late.Minutes()))
 			sent++
+			sentIDs = append(sentIDs, r.ID)
 		}
-		if _, err := tx.Exec(ctx, `update todos set notified_at = $1 where id = $2`, now, r.ID); err != nil {
+		updateCtx, cancel := context.WithTimeout(base, sendTimeout)
+		_, err := tx.Exec(updateCtx, `update todos set notified_at = $1 where id = $2`, now, r.ID)
+		cancel()
+		if err != nil {
 			return sent, skipped, err
 		}
 	}
 
-	// Not ctx: a send that happened must be recorded even on shutdown.
-	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout)
+	commitCtx, cancel := context.WithTimeout(base, sendTimeout)
 	defer cancel()
 	return sent, skipped, tx.Commit(commitCtx)
+}
+
+// recordSent is the last try to keep reminders that ntfy took from being sent
+// again, after their transaction failed. It runs outside that transaction.
+func recordSent(base context.Context, pool *pgxpool.Pool, ids []int64, now time.Time) {
+	ctx, cancel := context.WithTimeout(base, cleanupTimeout)
+	defer cancel()
+	tag, err := pool.Exec(ctx, `update todos set notified_at = $1 where id = any($2) and notified_at is null`, now, ids)
+	if err != nil {
+		slog.Error("reminders: could not record sent reminders; they may be sent again", "ids", ids, "err", err)
+		return
+	}
+	slog.Warn("reminders: recorded sent reminders after a failed tick", "ids", ids, "rows", tag.RowsAffected())
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }
 
 // Run calls Tick at once and then every interval, until ctx ends.

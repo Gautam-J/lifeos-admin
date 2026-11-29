@@ -9,7 +9,25 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+// ntfy refuses a message of more than 4096 bytes, and then the reminder would
+// be retried for ever. Stay far below.
+const maxBody = 1000
+
+// truncate cuts s to at most max bytes on a rune boundary, with "…" at the
+// end when it cut.
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	cut := max - len("…")
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
+}
 
 type ntfy struct {
 	url, token, publicURL string
@@ -28,7 +46,7 @@ func NewNtfy(baseURL, topic, token, publicURL string) Sender {
 }
 
 func (n *ntfy) Send(ctx context.Context, r Reminder) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.url, strings.NewReader(r.Title))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.url, strings.NewReader(truncate(r.Title, maxBody)))
 	if err != nil {
 		return err
 	}

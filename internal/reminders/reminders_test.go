@@ -23,10 +23,21 @@ type fakeSender struct {
 	calls int
 	fail  func(call int) bool
 	delay time.Duration
+	// block makes Send wait for its context to end, like a hung server.
+	block bool
+	// after runs once a send is recorded.
+	after func()
 }
 
 func (f *fakeSender) Send(ctx context.Context, r reminders.Reminder) error {
 	time.Sleep(f.delay)
+	if f.block {
+		<-ctx.Done()
+		f.mu.Lock()
+		f.calls++
+		f.mu.Unlock()
+		return ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
@@ -34,6 +45,9 @@ func (f *fakeSender) Send(ctx context.Context, r reminders.Reminder) error {
 		return errors.New("ntfy is down")
 	}
 	f.sent = append(f.sent, r)
+	if f.after != nil {
+		f.after()
+	}
 	return nil
 }
 
@@ -196,18 +210,95 @@ func TestConcurrentTicksSendOnce(t *testing.T) {
 	s := &fakeSender{delay: 200 * time.Millisecond}
 
 	var wg sync.WaitGroup
-	for range 2 {
+	took := make([]time.Duration, 2)
+	for i := range took {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			start := time.Now()
 			if _, _, err := reminders.Tick(context.Background(), app, s, now); err != nil {
 				t.Errorf("Tick: %v", err)
 			}
+			took[i] = time.Since(start)
 		}()
 	}
 	wg.Wait()
 	if s.calls != 1 {
 		t.Errorf("sends = %d, want exactly 1", s.calls)
+	}
+	// skip locked: the Tick that lost does not wait for the one that sends.
+	if fast := min(took[0], took[1]); fast > 100*time.Millisecond {
+		t.Errorf("the faster Tick took %v, want < 100ms (it waited for the lock)", fast)
+	}
+}
+
+// A shutdown during a send must not undo the tick: the send is not cut, its
+// notified_at is written and committed, and no further row is sent.
+func TestTickKeepsSentRowWhenCancelledDuringSend(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	first := seed(t, admin, "first", now.Add(-2*time.Minute), "")
+	second := seed(t, admin, "second", now.Add(-time.Minute), "")
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	s := &fakeSender{after: stop}
+
+	sent, _, err := reminders.Tick(ctx, app, s, now)
+	if err != nil || sent != 1 {
+		t.Fatalf("Tick = %d, %v; want 1, nil", sent, err)
+	}
+	if at := notified(t, admin, first); at == nil || !at.Equal(now) {
+		t.Errorf("notified_at of the sent row = %v, want %v", at, now)
+	}
+	if at := notified(t, admin, second); at != nil || s.calls != 1 {
+		t.Errorf("second row: notified_at %v, %d sends; want null, 1", at, s.calls)
+	}
+}
+
+// A hung ntfy holds the locks only for the send window of the tick.
+func TestTickStopsSendingAfterWindow(t *testing.T) {
+	defer reminders.SetSendWindow(300 * time.Millisecond)()
+	admin, app := testdb.NewAdmin(t)
+	var ids []int64
+	for i := range 5 {
+		ids = append(ids, seed(t, admin, "x", now.Add(-time.Duration(5-i)*time.Minute), ""))
+	}
+	s := &fakeSender{block: true}
+
+	start := time.Now()
+	sent, _, err := reminders.Tick(context.Background(), app, s, now)
+	if took := time.Since(start); err != nil || sent != 0 || took > 2*time.Second {
+		t.Fatalf("Tick = %d, %v after %v; want 0, nil, about 300ms", sent, err, took)
+	}
+	if s.calls != 1 {
+		t.Errorf("sends started = %d, want 1 (none after the window)", s.calls)
+	}
+	for _, id := range ids {
+		if at := notified(t, admin, id); at != nil {
+			t.Errorf("to-do %d got notified_at %v", id, at)
+		}
+	}
+}
+
+// A failure of the transaction after a send must not lead to a second send:
+// the sent ids are recorded outside the failed transaction.
+func TestTickRecordsSentRowsWhenTransactionFails(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	first := seed(t, admin, "first", now.Add(-2*time.Minute), "")
+	s := &fakeSender{}
+	s.after = func() {
+		// Kill the backend of the open transaction, so the update fails.
+		if _, err := admin.Exec(context.Background(), `select pg_terminate_backend(pid) from pg_stat_activity
+			where datname = current_database() and state like 'idle in transaction%' and pid <> pg_backend_pid()`); err != nil {
+			t.Error(err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	if _, _, err := reminders.Tick(context.Background(), app, s, now); err == nil {
+		t.Fatal("Tick returned no error although its transaction was killed")
+	}
+	if at := notified(t, admin, first); at == nil || !at.Equal(now) {
+		t.Errorf("notified_at = %v, want %v (recorded after the failure)", at, now)
 	}
 }
 
