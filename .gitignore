@@ -1,1 +1,6 @@
 .reference/
+web/dist/
+web/node_modules/
+bin/
+internal/store/
+deploy/.env

@@ -1,0 +1,55 @@
+# Reads the password of the test server from deploy/.env, which is not in git.
+-include deploy/.env
+# A recipe sees only exported variables: migrate and run need these.
+export LIFEOS_DATABASE_URL LIFEOS_MIGRATE_DATABASE_URL CF_ACCESS_TEAM LIFEOS_AUD
+# Tests create and drop their own databases on the server postgres-test of
+# pi-infra (port 5433). Its data is in memory, not on the SD card, and it
+# is not the server that holds the real data.
+export LIFEOS_TEST_DATABASE_URL = postgres://test:$(TEST_PG_PASSWORD)@127.0.0.1:5433/postgres?sslmode=disable
+
+# Narrow a test run with: make test PKG=./internal/events ARGS="-run TestName -v"
+PKG ?= ./...
+ARGS ?=
+
+SQLC_VERSION = 1.31.1
+SQLC = $(shell go env GOPATH)/bin/sqlc
+
+.PHONY: tools generate web web-dist build test migrate run install
+
+# Installs the code generator that is not a Go module of this repo.
+tools:
+	curl -fsSL https://github.com/sqlc-dev/sqlc/releases/download/v$(SQLC_VERSION)/sqlc_$(SQLC_VERSION)_linux_arm64.tar.gz | tar -xz -C $(dir $(SQLC)) sqlc
+
+# Generated code is not in git. Each target that compiles runs this first.
+# It does nothing until sqlc.yaml exists.
+generate:
+	@if [ -f sqlc.yaml ]; then $(SQLC) generate; fi
+
+# The Go binary embeds web/dist.
+web:
+	npm --prefix web ci
+	npm --prefix web run build
+
+web-dist:
+	test -f web/dist/index.html || $(MAKE) web
+
+build: web generate
+	go build -o bin/lifeos-admin ./cmd/lifeos-admin
+
+# Reads LIFEOS_MIGRATE_DATABASE_URL from the environment.
+migrate: build
+	bin/lifeos-admin migrate
+
+# Reads LIFEOS_DATABASE_URL, CF_ACCESS_TEAM and LIFEOS_AUD from the environment.
+run: build
+	bin/lifeos-admin serve
+
+# Puts the binary where the service runs it from. Run it after each build
+# that you deploy.
+install: build
+	sudo install -m 0755 bin/lifeos-admin /usr/local/bin/lifeos-admin
+
+test: generate web-dist
+	go vet ./...
+	go test $(PKG) $(ARGS)
+	npm --prefix web run test -- --run
