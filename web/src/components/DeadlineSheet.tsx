@@ -1,0 +1,25 @@
+import type { Action, Todo } from '../types'
+import { Sheet } from './Sheet'
+import { Calendar } from './WhenSheet'
+
+// The deadline (the flag): a day, no time.
+export function DeadlineSheet({ todo, open, onClose, onPick }: { todo: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
+  return (
+    <Sheet title="Deadline" open={open} onClose={onClose}>
+      <div className="overflow-y-auto px-5 pb-4">
+        <Calendar selected={todo.due_on} onPick={(d) => onPick({ type: 'deadline', date: d })} />
+      </div>
+      {todo.due_on && (
+        <div className="shrink-0 px-4 pb-4">
+          <button
+            type="button"
+            onClick={() => onPick({ type: 'deadline', date: null })}
+            className="h-10 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]"
+          >
+            Remove deadline
+          </button>
+        </div>
+      )}
+    </Sheet>
+  )
+}

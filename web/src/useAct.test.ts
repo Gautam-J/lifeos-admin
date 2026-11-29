@@ -4,7 +4,7 @@ import { act, ApiError } from './api'
 import { showToast } from './components/Toast'
 import { hideUndo, showUndo } from './components/UndoBar'
 import type { Todo } from './types'
-import { actOptions, refetchWhenIdle, withKept, type Keep } from './useAct'
+import { actOptions, newKeep, refetchWhenIdle, withKept, type Keep } from './useAct'
 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), act: vi.fn() }))
 vi.mock('./components/Toast', () => ({ showToast: vi.fn() }))
@@ -87,7 +87,7 @@ describe('useAct', () => {
 
   it('keeps a ticked row on its screen after the refetch drops it, and rolls the screen back too', async () => {
     const kept = new Map()
-    const keep: Keep = { shown: [todo(1), todo(2)], kept, set: (id, k) => (k ? kept.set(id, k) : kept.delete(id)) }
+    const keep: Keep = { ...newKeep(() => {}), shown: [todo(1), todo(2)], kept, set: (id, k) => (k ? kept.set(id, k) : kept.delete(id)) }
     vi.mocked(act).mockResolvedValueOnce(todo(2, { status: 'done' }))
     await run(todo(2), 'complete', keep)
     expect(withKept([todo(1)], kept).map((t) => [t.id, t.status])).toEqual([
@@ -203,5 +203,28 @@ describe('withKept', () => {
       [3, 'open'],
       [4, 'done'],
     ])
+  })
+})
+
+describe('the open card', () => {
+  const ids = (keep: Keep, rows: Todo[]) => withKept(rows, keep.kept).map((t) => t.id)
+
+  it('keeps its row while open, also when a change takes it off the list, and lets it go on close', () => {
+    const keep = newKeep(() => {})
+    keep.shown = [todo(1), todo(2), todo(3)]
+    keep.setOpen(2)
+    expect(keep.open).toBe(2)
+    expect(ids(keep, [todo(1), todo(3)])).toEqual([1, 2, 3]) // moved to tomorrow, refetched
+    keep.setOpen(null)
+    expect(ids(keep, [todo(1), todo(3)])).toEqual([1, 3])
+  })
+
+  it('leaves a ticked row kept on close, as a tick in the list does', () => {
+    const keep = newKeep(() => {})
+    keep.shown = [todo(1), todo(2)]
+    keep.setOpen(1)
+    keep.set(1, { todo: todo(1, { status: 'done' }), index: 0 }) // ticked in the card
+    keep.setOpen(null)
+    expect(ids(keep, [todo(2)])).toEqual([1, 2])
   })
 })

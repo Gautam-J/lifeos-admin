@@ -10,9 +10,44 @@ import type { Action, Todo } from './types'
 // struck through, until the list is left, though the refetched list no
 // longer holds it. index is its place among the rows shown.
 export type Kept = Map<number, { todo: Todo; index: number }>
-export type Keep = { shown: Todo[]; kept: Kept; set(id: number, k: { todo: Todo; index: number } | undefined): void }
+// open: the to-do whose card is open on the screen, one at a time.
+export type Keep = {
+  shown: Todo[]
+  kept: Kept
+  set(id: number, k: { todo: Todo; index: number } | undefined): void
+  open: number | null
+  setOpen(id: number | null): void
+}
 const KeepContext = createContext<Keep | null>(null)
 export const KeepProvider = KeepContext.Provider
+export const useScreenKeep = () => useContext(KeepContext)
+
+// A screen's store of kept rows; render redraws the screen.
+export function newKeep(render: () => void): Keep {
+  const kept: Kept = new Map()
+  const keep: Keep = {
+    shown: [],
+    kept,
+    set(id, k) {
+      if (k) kept.set(id, k)
+      else kept.delete(id)
+      render()
+    },
+    open: null,
+    // The open card's row stays while the card is open, also when a change
+    // (a When, a Move, a refetch) takes it off the list; on close it goes,
+    // unless it is ticked, as a row ticked in the list stays.
+    setOpen(id) {
+      const was = keep.open !== null && kept.get(keep.open)
+      if (was && was.todo.status === 'open') kept.delete(keep.open!)
+      const index = keep.shown.findIndex((t) => t.id === id)
+      if (id !== null && index >= 0 && !kept.has(id)) kept.set(id, { todo: keep.shown[index], index })
+      keep.open = id
+      render()
+    },
+  }
+  return keep
+}
 
 // rows with the kept to-dos that rows lacks put back at their places.
 export function withKept(rows: Todo[], kept: Kept): Todo[] {
@@ -26,15 +61,7 @@ export function withKept(rows: Todo[], kept: Kept): Todo[] {
 // passes keep to its rows with KeepProvider.
 export function useKeep(rows: Todo[] | undefined, trash = false): [Todo[] | undefined, Keep] {
   const [, render] = useReducer((n: number) => n + 1, 0)
-  const [keep] = useState<Keep>(() => {
-    const kept: Kept = new Map()
-    const set = (id: number, k: { todo: Todo; index: number } | undefined) => {
-      if (k) kept.set(id, k)
-      else kept.delete(id)
-      render()
-    }
-    return { shown: [], kept, set }
-  })
+  const [keep] = useState(() => newKeep(render))
   // A trashed (or, in Trash, restored) to-do leaves at once, before the refetch.
   const shown =
     rows &&
@@ -177,9 +204,13 @@ function release(qc: QueryClient) {
 }
 
 // act(todo, action) changes every screen at once, then asks the server; when
-// the server refuses, the screens go back and a toast says so.
-export function useAct(): (todo: Todo, action: Action) => void {
+// the server refuses, the screens go back and a toast says so. It resolves
+// true once the server took the action.
+export function useAct(): (todo: Todo, action: Action) => Promise<boolean> {
   const qc = useQueryClient()
-  const { mutate } = useMutation(actOptions(qc, useContext(KeepContext)))
-  return (todo, action) => mutate({ todo, action })
+  const { mutateAsync } = useMutation(actOptions(qc, useContext(KeepContext)))
+  return (todo, action) => mutateAsync({ todo, action }).then(
+    () => true,
+    () => false,
+  )
 }

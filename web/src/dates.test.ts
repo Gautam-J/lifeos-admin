@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayHeading, shortDate, timeOfDay, todayIST } from './dates'
+import type { Todo } from './types'
+import { addDays, dayHeading, gridDays, shortDate, timeOfDay, todayIST, whenText } from './dates'
 
 describe('dates', () => {
   it('todayIST is the date in Asia/Kolkata', () => {
@@ -36,4 +37,24 @@ describe('dates', () => {
     expect(timeOfDay('2026-11-29T23:30:00Z')).toBe('05:00')
     expect(timeOfDay('2026-11-29T18:30:00Z')).toBe('00:00')
   })
+
+  it('gridDays: 4 weeks from the Sunday of this week; each next page starts 3 weeks on, so the cells under the arrows show on the next or last page', () => {
+    const p0 = gridDays('2026-11-29', 0) // a Sunday
+    expect([p0.length, p0[0], p0[27]]).toEqual([28, '2026-11-29', '2026-12-26'])
+    expect(gridDays('2026-12-02', 0)[0]).toBe('2026-11-29') // a Wednesday
+    const p1 = gridDays('2026-11-29', 1)
+    expect([p1[0], p1[6], p1[27]]).toEqual(['2026-12-20', '2026-12-26', '2027-01-16'])
+    expect(gridDays('2026-11-29', 2)[6]).toBe('2027-01-16')
+  })
+
+  it('whenText is the label of the When chip', () => {
+    const t = (extra: Partial<Todo>) => ({ list: 'anytime', start_on: null, ...extra }) as Todo
+    expect(whenText(t({}), '2026-11-29')).toBeNull()
+    expect(whenText(t({ start_on: '2026-11-29' }), '2026-11-29')).toBe('Today')
+    expect(whenText(t({ start_on: '2026-11-20' }), '2026-11-29')).toBe('Today') // overdue shows in Today
+    expect(whenText(t({ start_on: '2026-11-30' }), '2026-11-29')).toBe('Tomorrow')
+    expect(whenText(t({ start_on: '2026-12-12' }), '2026-11-29')).toBe('12 Dec')
+    expect(whenText(t({ list: 'someday' }), '2026-11-29')).toBe('Someday')
+  })
+
 })

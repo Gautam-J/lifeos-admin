@@ -1,0 +1,191 @@
+import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, SquareX, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { applyAction } from '../actions'
+import { shortDate, timeOfDay, todayIST, whenText } from '../dates'
+import type { Action, Todo } from '../types'
+import { useAct } from '../useAct'
+import { Checklist } from './Checklist'
+import { DeadlineSheet } from './DeadlineSheet'
+import { ListIcon } from './ListIcon'
+import { MoveSheet } from './MoveSheet'
+import { TodoCheckbox } from './TodoCheckbox'
+import { WhenSheet } from './WhenSheet'
+
+const ICON = '#878e9b'
+const iconButton = 'grid size-11 place-items-center rounded-full active:bg-white/10'
+
+// A text of the card, edited in place. draft is null until it is edited, so
+// a field not edited follows the to-do (another writer may change it).
+function useDraft(value: string, save: (v: string) => void) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return {
+    value: draft ?? value,
+    set: setDraft,
+    save() {
+      if (draft !== null && draft !== value) save(draft)
+      setDraft(null)
+    },
+  }
+}
+
+// The card of a to-do, opened in place of its row: the rest of the screen
+// dims and a tap there closes it. Title and notes save on blur (the title
+// also on Enter); a blank title goes back to the old one.
+export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
+  const act = useAct()
+  const ref = useRef<HTMLElement>(null)
+  const today = todayIST(new Date())
+  const title = useDraft(todo.title, (v) => v.trim() && act(todo, { type: 'title', value: v }))
+  const notes = useDraft(todo.notes, (v) => act(todo, { type: 'notes', value: v }))
+  const [sheet, setSheet] = useState<'when' | 'move' | 'deadline' | null>(null)
+  const [checklist, setChecklist] = useState<'shown' | 'adding' | null>(todo.checklist_total > 0 ? 'shown' : null)
+  const when = whenText(todo, today)
+  const time = todo.remind_at && timeOfDay(todo.remind_at)
+
+  // The focus moves into the card, so the keyboard reaches it (no keyboard pops up on the phone).
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true })
+    ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
+  const close = () => {
+    title.save()
+    notes.save()
+    onClose()
+  }
+  const pick = (a: Action) => {
+    if (a.type !== 'remind') setSheet(null)
+    act(todo, a).then((ok) => {
+      // The rules leave a reminder on its day when the When day changes; Things moves it with the to-do.
+      if (ok && todo.remind_at && a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))
+        act(applyAction(todo, a, new Date()), { type: 'remind', time: timeOfDay(todo.remind_at) })
+    })
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    // Esc inside a sheet (a portal, outside the card's DOM) is the sheet's; the bar is inside the card.
+    if (e.key === 'Escape' && !sheet && ref.current?.contains(e.target as Node)) close()
+  }
+
+  return (
+    <>
+      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-20 bg-black/60" />
+      <section
+        ref={ref}
+        tabIndex={-1}
+        aria-label={`To-do: ${todo.title}`}
+        onKeyDown={onKeyDown}
+        data-card className="relative z-30 -mx-4 my-2 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3 outline-none"
+      >
+        <div className="flex items-start">
+          <TodoCheckbox todo={todo} />
+          <textarea
+            aria-label="Title"
+            rows={1}
+            enterKeyHint="done"
+            value={title.value}
+            onChange={(e) => title.set(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              e.currentTarget.blur()
+            }}
+            onBlur={title.save}
+            className="mt-[11px] min-w-0 flex-1 resize-none bg-transparent text-[17px] leading-[22px] outline-none [field-sizing:content]"
+          />
+        </div>
+        <textarea
+          aria-label="Notes"
+          placeholder="Notes"
+          rows={1}
+          value={notes.value}
+          onChange={(e) => notes.set(e.target.value)}
+          onBlur={notes.save}
+          className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-[#717782] [field-sizing:content]"
+        />
+        {checklist && <Checklist todoId={todo.id} startAdding={checklist === 'adding'} />}
+        <div className="mt-[35px] ml-[34px] flex items-end gap-2">
+          <div className="min-w-0 flex-1 text-[16px]">
+            {(when || time) && (
+              <button
+                type="button"
+                aria-label={`When: ${when ?? ''}${time ? `, reminder ${time}` : ''}`}
+                onClick={() => setSheet('when')}
+                className="flex h-11 items-center gap-1.5"
+              >
+                {when && <ListIcon name={when === 'Today' ? 'today' : when === 'Someday' ? 'someday' : 'upcoming'} size={18} />}
+                {when}
+                {time && (
+                  <span className="flex items-center">
+                    <Bell size={13} fill="currentColor" />
+                    {time}
+                  </span>
+                )}
+              </button>
+            )}
+            {todo.due_on && (
+              <button
+                type="button"
+                aria-label={`Deadline ${shortDate(todo.due_on, today)}`}
+                onClick={() => setSheet('deadline')}
+                className={`flex h-11 items-center gap-1.5 ${todo.due_on <= today && todo.status === 'open' ? 'text-[#ff453a]' : ''}`}
+              >
+                <Flag size={17} />
+                Deadline: {shortDate(todo.due_on, today)}
+              </button>
+            )}
+          </div>
+          {!when && !time && (
+            <button type="button" aria-label="When" onClick={() => setSheet('when')} className={iconButton}>
+              <CalendarIcon size={21} color={ICON} strokeWidth={1.75} />
+            </button>
+          )}
+          {!checklist && (
+            <button type="button" aria-label="Checklist" onClick={() => setChecklist('adding')} className={iconButton}>
+              <ListChecks size={22} color={ICON} strokeWidth={1.75} />
+            </button>
+          )}
+          {!todo.due_on && (
+            <button type="button" aria-label="Deadline" onClick={() => setSheet('deadline')} className={`${iconButton} -mr-2.5`}>
+              <Flag size={21} color={ICON} strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+        <div
+          role="toolbar"
+          aria-label="To-do actions"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+14px)] left-1/2 z-30 flex h-[50px] -translate-x-1/2 items-center rounded-full border border-white/10 bg-[#3a3f4a] px-1.5 text-[17px] font-semibold shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[calc(50%+160px)]"
+        >
+          <button type="button" onClick={() => setSheet('move')} className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-white/10">
+            <ArrowRight size={22} strokeWidth={2} />
+            Move
+          </button>
+          <button
+            type="button"
+            aria-label="Cancel to-do"
+            onClick={() => act(todo, { type: 'cancel' })}
+            className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-white/10"
+          >
+            <SquareX size={20} strokeWidth={1.75} />
+            Cancel
+          </button>
+          <button
+            type="button"
+            aria-label="Trash"
+            onClick={() => {
+              title.save()
+              notes.save()
+              act(todo, { type: 'trash' })
+              onClose()
+            }}
+            className={iconButton}
+          >
+            <Trash2 size={21} strokeWidth={1.75} />
+          </button>
+        </div>
+      </section>
+      <WhenSheet todo={todo} open={sheet === 'when'} onClose={() => setSheet(null)} onPick={pick} />
+      <MoveSheet todo={todo} open={sheet === 'move'} onClose={() => setSheet(null)} onPick={pick} />
+      <DeadlineSheet todo={todo} open={sheet === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
+    </>
+  )
+}
