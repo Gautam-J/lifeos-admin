@@ -15,7 +15,22 @@ describe('api', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{"type":"complete"}',
+      signal: expect.any(AbortSignal),
     })
+  })
+
+  it('gives up after 15 s, so a hung request cannot hold the refetches', async () => {
+    vi.useFakeTimers()
+    try {
+      const hang = (_: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))
+      vi.stubGlobal('fetch', vi.fn(hang))
+      const answer = expect(getList('today')).rejects.toEqual(new ApiError(0, 'timed out'))
+      await vi.advanceTimersByTimeAsync(14_999)
+      await vi.advanceTimersByTimeAsync(1)
+      await answer
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('throws ApiError with the server message, the status text, or status 0 offline', async () => {

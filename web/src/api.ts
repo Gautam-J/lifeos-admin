@@ -18,26 +18,36 @@ export class ApiError extends Error {
   }
 }
 
+// A request gives up after 15 s (also while it reads the answer): a hung
+// one would hold the refetches, which wait for every pending mutation.
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 15_000)
   try {
-    res = await fetch(path, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, 'network error')
-  }
-  if (!res.ok) {
-    const data = await res.json().catch(() => null) // Access answers in plain text
-    throw new ApiError(res.status, data?.error ?? (res.statusText || `HTTP ${res.status}`))
-  }
-  if (res.status === 204) return undefined as T
-  try {
-    return await res.json()
-  } catch {
-    throw new ApiError(res.status, 'the answer is not JSON') // e.g. a login page after a redirect
+    let res: Response
+    try {
+      res = await fetch(path, {
+        method,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: abort.signal,
+      })
+    } catch {
+      throw new ApiError(0, abort.signal.aborted ? 'timed out' : 'network error')
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null) // Access answers in plain text
+      throw new ApiError(res.status, data?.error ?? (res.statusText || `HTTP ${res.status}`))
+    }
+    if (res.status === 204) return undefined as T
+    try {
+      return await res.json()
+    } catch {
+      if (abort.signal.aborted) throw new ApiError(0, 'timed out')
+      throw new ApiError(res.status, 'the answer is not JSON') // e.g. a login page after a redirect
+    }
+  } finally {
+    clearTimeout(timer)
   }
 }
 
