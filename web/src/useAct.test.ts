@@ -4,7 +4,7 @@ import { act, ApiError } from './api'
 import { showToast } from './components/Toast'
 import { hideUndo, showUndo } from './components/UndoBar'
 import type { Todo } from './types'
-import { actOptions, withKept, type Keep } from './useAct'
+import { actOptions, refetchWhenIdle, withKept, type Keep } from './useAct'
 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), act: vi.fn() }))
 vi.mock('./components/Toast', () => ({ showToast: vi.fn() }))
@@ -158,6 +158,35 @@ describe('useAct', () => {
     b.resolve(todo(2, { status: 'done' }))
     await tickB
     expect(invalidate).toHaveBeenCalled()
+  })
+
+  it('refetches when two actions settle together, and every open card with them', async () => {
+    qc.setQueryData(['list', 'today'], [todo(1), todo(2)])
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
+    const [a, b] = [pending(), pending()]
+    const ticks = [run(todo(1), 'complete'), run(todo(2), 'complete')]
+    await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(2))
+    a.resolve(todo(1, { status: 'done' }))
+    b.resolve(todo(2, { status: 'done' }))
+    await Promise.all(ticks)
+    await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['list'] }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['todo'] })
+  })
+
+  it('waits for a pending mutation that is not an action (a new to-do) before it refetches', async () => {
+    qc.setQueryData(['list', 'today'], [todo(1)])
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
+    let create = () => {}
+    const other = new MutationObserver(qc, {
+      mutationFn: () => new Promise<void>((resolve) => (create = resolve)),
+      onSettled: () => refetchWhenIdle(qc),
+    }).mutate()
+    vi.mocked(act).mockResolvedValueOnce(todo(1, { status: 'done' }))
+    await run(todo(1), 'complete')
+    expect(invalidate).not.toHaveBeenCalled()
+    create()
+    await other
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['list'] })
   })
 })
 

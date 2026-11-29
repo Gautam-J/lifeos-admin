@@ -150,14 +150,31 @@ export const actOptions = (qc: QueryClient, keep: Keep | null) => ({
     if (action.type === 'trash') hideUndo(todo.id)
     showToast("Couldn't save. Try again.")
   },
-  onSettled: (_d: unknown, _e: unknown, { todo }: Vars) => {
-    // Another action is still pending: a refetch now would show its row as the server has it, so the last one refetches.
-    if (qc.isMutating() > 1) return
-    replaced.clear() // nothing left to roll back
-    refused.clear()
-    for (const queryKey of [['list'], ['sidebar'], ['area'], ['project'], ['todo', todo.id]]) qc.invalidateQueries({ queryKey })
-  },
+  onSettled: () => refetchWhenIdle(qc),
 })
+
+// The screens refetch after a write, but only once no mutation is pending:
+// a refetch now would show a pending action's row as the server has it.
+// Every mutation (actions, new to-dos, checklist items) calls this in its
+// onSettled, where it still counts itself as pending. When the last ones
+// settle together, each sees the other still pending: the subscriber then
+// refetches once the count reaches 0.
+const owed = new WeakSet<QueryClient>()
+const watched = new WeakSet<QueryClient>()
+export function refetchWhenIdle(qc: QueryClient) {
+  owed.add(qc)
+  if (!watched.has(qc)) {
+    watched.add(qc)
+    qc.getMutationCache().subscribe(() => qc.isMutating() === 0 && owed.has(qc) && release(qc))
+  }
+  if (qc.isMutating() <= 1) release(qc)
+}
+function release(qc: QueryClient) {
+  owed.delete(qc)
+  replaced.clear() // nothing left to roll back
+  refused.clear()
+  for (const queryKey of [['list'], ['sidebar'], ['area'], ['project'], ['todo']]) qc.invalidateQueries({ queryKey })
+}
 
 // act(todo, action) changes every screen at once, then asks the server; when
 // the server refuses, the screens go back and a toast says so.
