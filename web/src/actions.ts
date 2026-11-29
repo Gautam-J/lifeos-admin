@@ -1,0 +1,80 @@
+import type { Action, Todo } from './types'
+
+const IST_OFFSET_MS = 5.5 * 3600 * 1000 // Asia/Kolkata has no daylight saving
+
+// The date of now in Asia/Kolkata, as "YYYY-MM-DD".
+export const today = (now: Date): string => new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10)
+
+function dateArg(d: string | null | undefined): string {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d) || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) {
+    throw new Error(`invalid date ${String(d)}`)
+  }
+  return d
+}
+
+// Returns a new to-do; throws on an invalid action. It reads no clock: now is the only time input.
+export function applyAction(t: Todo, a: Action, now: Date): Todo {
+  switch (a.type) {
+    case 'title': {
+      const title = typeof a.value === 'string' ? a.value.trim() : ''
+      if (title === '') throw new Error('invalid title')
+      return { ...t, title }
+    }
+    case 'notes':
+      if (typeof a.value !== 'string') throw new Error('invalid notes')
+      return { ...t, notes: a.value }
+    case 'when':
+      switch (a.kind) {
+        case 'today':
+          return { ...t, start_on: today(now), list: 'anytime' }
+        case 'date':
+          return { ...t, start_on: dateArg(a.date), list: 'anytime' }
+        case 'someday':
+          return { ...t, list: 'someday', start_on: null }
+        case 'clear':
+          return { ...t, start_on: null, remind_at: null }
+        default:
+          throw new Error('invalid when kind')
+      }
+    case 'remind': {
+      if (a.time == null) return { ...t, remind_at: null }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error(`invalid time ${a.time}`)
+      const day = t.start_on ?? today(now)
+      const at = new Date(`${day}T${a.time}:00+05:30`).toISOString()
+      return { ...t, remind_at: at, start_on: day, list: t.list === 'inbox' ? 'anytime' : t.list }
+    }
+    case 'deadline':
+      return { ...t, due_on: a.date == null ? null : dateArg(a.date) }
+    case 'move':
+      switch (a.to) {
+        case 'inbox':
+          return { ...t, area_id: null, project_id: null, list: 'inbox', start_on: null, remind_at: null }
+        case 'none':
+          return { ...t, area_id: null, project_id: null }
+        case 'area':
+        case 'project': {
+          if (!(typeof a.id === 'number' && a.id > 0)) throw new Error(`move to ${a.to} needs an id`)
+          return {
+            ...t,
+            area_id: a.to === 'area' ? a.id : null,
+            project_id: a.to === 'project' ? a.id : null,
+            list: t.list === 'inbox' ? 'anytime' : t.list,
+          }
+        }
+        default:
+          throw new Error('invalid move target')
+      }
+    case 'complete':
+      return { ...t, status: 'done', done_at: now.toISOString() }
+    case 'cancel':
+      return { ...t, status: 'canceled', done_at: now.toISOString() }
+    case 'reopen':
+      return { ...t, status: 'open', done_at: null }
+    case 'trash':
+      return { ...t, trashed: true }
+    case 'restore':
+      return { ...t, trashed: false }
+    default:
+      throw new Error('invalid action type')
+  }
+}
