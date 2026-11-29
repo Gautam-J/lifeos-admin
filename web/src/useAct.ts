@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { createContext, useContext, useReducer, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useReducer, useState } from 'react'
 import { applyAction } from './actions'
 import { act, type AreaPage, type ProjectPage } from './api'
 import { showToast } from './components/Toast'
-import { showUndo } from './components/UndoBar'
+import { hideUndo, showUndo } from './components/UndoBar'
 import type { Action, Todo } from './types'
 
 // The rows a screen keeps after a tick: Things leaves a ticked row in place,
@@ -42,61 +42,119 @@ export function useKeep(rows: Todo[] | undefined, trash = false): [Todo[] | unde
       rows.filter((t) => t.trashed === trash),
       keep.kept,
     ).filter((t) => t.trashed === trash)
-  keep.shown = shown ?? []
+  // onMutate reads where each row is shown; it is set after the render, not during it.
+  useLayoutEffect(() => {
+    keep.shown = shown ?? []
+  })
   return [shown, keep]
 }
 
-const swapIn = (todos: Todo[], next: Todo) => (todos.some((t) => t.id === next.id) ? todos.map((t) => (t.id === next.id ? next : t)) : todos)
+// todos with the to-do of id replaced by f(it); todos itself when nothing changed.
+function swapIn(todos: Todo[], id: number, f: (t: Todo) => Todo): Todo[] {
+  const out = todos.map((t) => (t.id === id ? f(t) : t))
+  return out.some((t, i) => t !== todos[i]) ? out : todos
+}
 
-// data with the to-do replaced by next; data itself when it does not hold it.
-function swap(key: QueryKey, data: unknown, next: Todo): unknown {
+// The same for the data of any query that holds to-dos.
+function swap(key: QueryKey, data: unknown, id: number, f: (t: Todo) => Todo): unknown {
   switch (key[0]) {
     case 'list':
-      return swapIn(data as Todo[], next)
+      return swapIn(data as Todo[], id, f)
     case 'project': {
       const p = data as ProjectPage
-      const todos = swapIn(p.todos, next)
+      const todos = swapIn(p.todos, id, f)
       return todos === p.todos ? p : { ...p, todos }
     }
     case 'area': {
       const a = data as AreaPage
-      const todos = swapIn(a.todos, next)
-      const projects = a.projects.map((p) => swap(['project'], p, next) as ProjectPage)
+      const todos = swapIn(a.todos, id, f)
+      const projects = a.projects.map((p) => swap(['project'], p, id, f) as ProjectPage)
       return todos === a.todos && projects.every((p, i) => p === a.projects[i]) ? a : { ...a, todos, projects }
     }
-    default: // 'todo'
-      return (data as { todo: Todo }).todo.id === next.id ? { ...(data as object), todo: next } : data
+    default: {
+      const d = data as { todo: Todo } // 'todo'
+      const t = d.todo.id === id ? f(d.todo) : d.todo
+      return t === d.todo ? d : { ...d, todo: t }
+    }
   }
+}
+
+// Rollback is per to-do and per place that shows it. Each write of an action
+// is a version with its own number v, which survives the copies the cache
+// makes (structural sharing), and remembers the version it replaced there. A
+// refused action puts that one back, skipping versions of actions refused
+// before it, and only where its own version still shows: where a later action
+// has written since, that action's rollback or the refetch settles it.
+// undefined: the screen did not keep the row before.
+type Version = Todo & { v?: number }
+let versions = 0
+const replaced = new Map<number, Version | undefined>()
+const refused = new Set<number>()
+function version(next: Todo, old: Version | undefined): Version {
+  const mine = { ...next, v: ++versions }
+  replaced.set(mine.v, old)
+  return mine
+}
+function before(v: number): Version | undefined {
+  let t = replaced.get(v)
+  while (t?.v && refused.has(t.v)) t = replaced.get(t.v)
+  return t
 }
 
 const holdsTodos = { predicate: (q: { queryKey: QueryKey }) => ['list', 'area', 'project', 'todo'].includes(q.queryKey[0] as string) }
 const STATUS_ACTIONS = ['complete', 'cancel', 'reopen']
+type Vars = { todo: Todo; action: Action }
+type Wrote = { cache: { key: QueryKey; v: number }[]; kept?: number }
 
 // The mutation of useAct, apart so it can be tested without React.
 export const actOptions = (qc: QueryClient, keep: Keep | null) => ({
-  mutationFn: ({ todo, action }: { todo: Todo; action: Action }) => act(todo.id, action),
-  onMutate: async ({ todo, action }: { todo: Todo; action: Action }) => {
+  mutationFn: ({ todo, action }: Vars) => act(todo.id, action),
+  onMutate: async ({ todo, action }: Vars): Promise<Wrote> => {
     await qc.cancelQueries(holdsTodos)
     const next = applyAction(todo, action, new Date())
-    const snapshot = qc.getQueriesData(holdsTodos).filter(([key, data]) => data !== undefined && swap(key, data, next) !== data)
-    for (const [key, data] of snapshot) qc.setQueryData(key, swap(key, data, next))
+    const wrote: Wrote = { cache: [] }
+    for (const [key, data] of qc.getQueriesData(holdsTodos)) {
+      if (data === undefined) continue
+      const changed = swap(key, data, todo.id, (old) => {
+        const mine = version(next, old)
+        wrote.cache.push({ key, v: mine.v! })
+        return mine
+      })
+      if (changed !== data) qc.setQueryData(key, changed)
+    }
     const kept = keep?.kept.get(todo.id)
     const index = kept?.index ?? keep?.shown.findIndex((t) => t.id === todo.id) ?? -1
-    if (kept || (STATUS_ACTIONS.includes(action.type) && index >= 0)) keep!.set(todo.id, { todo: next, index })
+    if (kept || (STATUS_ACTIONS.includes(action.type) && index >= 0)) {
+      const mine = version(next, kept?.todo)
+      wrote.kept = mine.v
+      keep!.set(todo.id, { todo: mine, index })
+    }
     if (action.type === 'trash') showUndo(next)
-    return { snapshot, kept }
+    return wrote
   },
-  onError: (
-    _e: unknown,
-    { todo, action }: { todo: Todo; action: Action },
-    ctx?: { snapshot: [QueryKey, unknown][]; kept?: { todo: Todo; index: number } },
-  ) => {
-    for (const [key, data] of ctx?.snapshot ?? []) qc.setQueryData(key, data)
-    if (ctx) keep?.set(todo.id, ctx.kept) // no ctx: onMutate threw before it changed anything
-    if (action.type === 'trash') showUndo(null)
+  // No wrote: onMutate threw before it changed anything.
+  onError: (_e: unknown, { todo, action }: Vars, wrote?: Wrote) => {
+    const back = (t: Version, v: number) => (t.v === v ? before(v) : t)
+    for (const { key, v } of wrote?.cache ?? []) {
+      refused.add(v)
+      const data = qc.getQueryData(key)
+      const restored = data === undefined ? data : swap(key, data, todo.id, (t) => back(t, v)!)
+      if (restored !== data) qc.setQueryData(key, restored)
+    }
+    const k = keep?.kept.get(todo.id)
+    if (wrote?.kept) {
+      refused.add(wrote.kept)
+      const b = k && back(k.todo, wrote.kept)
+      if (k && b !== k.todo) keep!.set(todo.id, b && { todo: b, index: k.index })
+    }
+    if (action.type === 'trash') hideUndo(todo.id)
     showToast("Couldn't save. Try again.")
   },
-  onSettled: (_d: unknown, _e: unknown, { todo }: { todo: Todo; action: Action }) => {
+  onSettled: (_d: unknown, _e: unknown, { todo }: Vars) => {
+    // Another action is still pending: a refetch now would show its row as the server has it, so the last one refetches.
+    if (qc.isMutating() > 1) return
+    replaced.clear() // nothing left to roll back
+    refused.clear()
     for (const queryKey of [['list'], ['sidebar'], ['area'], ['project'], ['todo', todo.id]]) qc.invalidateQueries({ queryKey })
   },
 })

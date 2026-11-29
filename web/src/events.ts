@@ -12,17 +12,26 @@ export function liveRefresh(queryClient: QueryClient): () => void {
   let retry: ReturnType<typeof setTimeout> | undefined
   let backoff = 1000
   let everything = false
+  let held = false
+
+  // While an action is pending, a refetch would show its row as the server
+  // has it (unticked) until the action settles: the refetch waits for the
+  // last one. Search results are refetched only with everything, not under
+  // the user's typing.
+  const run = () => {
+    held = queryClient.isMutating() > 0
+    if (held) return
+    queryClient.invalidateQueries(everything ? undefined : { predicate: (q) => q.queryKey[0] !== 'search' })
+    everything = false
+  }
+  const stopHolding = queryClient.getMutationCache().subscribe(() => held && run())
 
   // Each trigger waits 300 ms, so a burst (a bulk update, a reconnect with a
-  // RESYNC) is one refetch. Search results are refetched only with everything,
-  // not under the user's typing.
+  // RESYNC) is one refetch.
   const schedule = (all: boolean) => {
     everything ||= all
     clearTimeout(refetch)
-    refetch = setTimeout(() => {
-      queryClient.invalidateQueries(everything ? undefined : { predicate: (q) => q.queryKey[0] !== 'search' })
-      everything = false
-    }, 300)
+    refetch = setTimeout(run, 300)
   }
 
   // Keeps exactly one source.
@@ -58,6 +67,7 @@ export function liveRefresh(queryClient: QueryClient): () => void {
   return () => {
     clearTimeout(refetch)
     clearTimeout(retry)
+    stopHolding()
     source?.close()
     source = undefined
     document.removeEventListener('visibilitychange', onVisible)

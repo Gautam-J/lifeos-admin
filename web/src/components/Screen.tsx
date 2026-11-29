@@ -10,7 +10,8 @@ export function Screen({ title, icon, children }: { title: string; icon?: ReactN
       <Link to="/" aria-label="Back" className="grid size-11 place-items-center rounded-full bg-[#1c1d21] min-[900px]:hidden">
         <ChevronLeft size={26} />
       </Link>
-      <h1 className="mt-6 flex min-w-0 items-center gap-2.5 text-[28px] font-bold min-[900px]:mt-10">
+      {/* tabIndex: the UndoBar hands the focus here when its button goes away */}
+      <h1 tabIndex={-1} className="mt-6 flex min-w-0 items-center gap-2.5 text-[28px] font-bold outline-none min-[900px]:mt-10">
         {icon}
         <span className="truncate">{title}</span>
       </h1>

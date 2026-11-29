@@ -2,13 +2,13 @@ import { MutationObserver, QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, ApiError } from './api'
 import { showToast } from './components/Toast'
-import { showUndo } from './components/UndoBar'
+import { hideUndo, showUndo } from './components/UndoBar'
 import type { Todo } from './types'
 import { actOptions, withKept, type Keep } from './useAct'
 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), act: vi.fn() }))
 vi.mock('./components/Toast', () => ({ showToast: vi.fn() }))
-vi.mock('./components/UndoBar', () => ({ showUndo: vi.fn() }))
+vi.mock('./components/UndoBar', () => ({ showUndo: vi.fn(), hideUndo: vi.fn() }))
 
 const todo = (id: number, extra: Partial<Todo> = {}): Todo => ({
   id,
@@ -31,9 +31,9 @@ const todo = (id: number, extra: Partial<Todo> = {}): Todo => ({
 
 // A request that answers only when the test says so.
 function pending() {
-  let reject!: (e: unknown) => void
-  vi.mocked(act).mockReturnValueOnce(new Promise<Todo>((_, r) => (reject = r)))
-  return (e: unknown) => reject(e)
+  const answer = {} as { resolve(t: Todo): void; reject(e: unknown): void }
+  vi.mocked(act).mockReturnValueOnce(new Promise<Todo>((resolve, reject) => Object.assign(answer, { resolve, reject })))
+  return answer
 }
 
 describe('useAct', () => {
@@ -54,7 +54,7 @@ describe('useAct', () => {
     await vi.waitFor(() => expect(status(['list', 'today'])).toBe('done'))
     expect(showToast).not.toHaveBeenCalled()
 
-    refuse(new ApiError(500, 'boom'))
+    refuse.reject(new ApiError(500, 'boom'))
     await done
     expect(status(['list', 'today'])).toBe('open')
     expect(status(['list', 'today'], 2)).toBe('open')
@@ -79,7 +79,7 @@ describe('useAct', () => {
     expect(qc.getQueryData<{ todo: Todo }>(['todo', 5])!.todo.status).toBe('done')
     expect(qc.getQueryData(['list', 'inbox'])).toBe(untouched)
 
-    refuse(new ApiError(0, 'network error'))
+    refuse.reject(new ApiError(0, 'network error'))
     await done
     expect(qc.getQueryData<{ todo: Todo }>(['todo', 5])!.todo.status).toBe('open')
     expect(qc.getQueryData<{ todos: Todo[] }>(['area', 5])!.todos[0].status).toBe('open')
@@ -98,7 +98,7 @@ describe('useAct', () => {
     const refuse = pending()
     const done = run(kept.get(2).todo, 'reopen', keep)
     await vi.waitFor(() => expect(kept.get(2).todo.status).toBe('open'))
-    refuse(new ApiError(500, 'boom'))
+    refuse.reject(new ApiError(500, 'boom'))
     await done
     expect(kept.get(2).todo.status).toBe('done')
   })
@@ -106,9 +106,58 @@ describe('useAct', () => {
     const refuse = pending()
     const done = run(todo(1), 'trash')
     await vi.waitFor(() => expect(showUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 1, trashed: true })))
-    refuse(new ApiError(500, 'boom'))
+    refuse.reject(new ApiError(500, 'boom'))
     await done
-    expect(showUndo).toHaveBeenLastCalledWith(null)
+    expect(hideUndo).toHaveBeenCalledWith(1) // the bar hides only if it is still this to-do's
+  })
+
+  it('rolls overlapping refused actions back to the state before both, in either order', async () => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      qc.setQueryData(['list', 'today'], [todo(1)])
+      const answers = [pending(), pending()]
+      const tick = run(todo(1), 'complete')
+      await vi.waitFor(() => expect(status(['list', 'today'])).toBe('done'))
+      const untick = run(qc.getQueryData<Todo[]>(['list', 'today'])![0], 'reopen')
+      await vi.waitFor(() => expect(status(['list', 'today'])).toBe('open'))
+      for (const i of order) {
+        answers[i].reject(new ApiError(0, 'network error'))
+        await [tick, untick][i]
+      }
+      expect(status(['list', 'today'])).toBe('open')
+    }
+  })
+
+  it('a refused tick leaves another pending tick alone', async () => {
+    qc.setQueryData(['list', 'today'], [todo(1), todo(2)])
+    const [a, b] = [pending(), pending()]
+    const tickA = run(todo(1), 'complete')
+    await vi.waitFor(() => expect(status(['list', 'today'], 1)).toBe('done'))
+    const tickB = run(todo(2), 'complete')
+    await vi.waitFor(() => expect(status(['list', 'today'], 2)).toBe('done'))
+    a.reject(new ApiError(500, 'boom'))
+    await tickA
+    expect([status(['list', 'today'], 1), status(['list', 'today'], 2)]).toEqual(['open', 'done'])
+    b.resolve(todo(2, { status: 'done' }))
+    await tickB
+  })
+
+  it('refetches only when the last pending action settles', async () => {
+    qc.setQueryData(['list', 'today'], [todo(1), todo(2)])
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
+    const [a, b] = [pending(), pending()]
+    const tickA = run(todo(1), 'complete')
+    const tickB = run(todo(2), 'complete')
+    await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(2))
+    a.resolve(todo(1, { status: 'done' }))
+    await tickA
+    expect(invalidate).not.toHaveBeenCalled() // a refetch now would untick B on screen
+    expect(status(['list', 'today'], 2)).toBe('done')
+    b.resolve(todo(2, { status: 'done' }))
+    await tickB
+    expect(invalidate).toHaveBeenCalled()
   })
 })
 

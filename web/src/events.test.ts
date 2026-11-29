@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { MutationObserver, QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveRefresh } from './events'
 
@@ -131,6 +131,26 @@ describe('liveRefresh', () => {
     stop()
     visible()
     expect(FakeSource.all).toHaveLength(2)
+  })
+
+  it('holds a change while an action is pending, and refetches once the last one settles', async () => {
+    const stop = liveRefresh(qc)
+    last().open()
+    const finish: (() => void)[] = []
+    const mutate = () => new MutationObserver(qc, { mutationFn: () => new Promise<void>((r) => finish.push(r)) }).mutate()
+    const both = [mutate(), mutate()]
+    await vi.advanceTimersByTimeAsync(0)
+    last().dispatchEvent(new Event('change'))
+    vi.advanceTimersByTime(300)
+    expect(invalidate).not.toHaveBeenCalled() // a refetch now would undo the pending ticks on screen
+    finish[0]()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(invalidate).not.toHaveBeenCalled()
+    finish[1]()
+    await Promise.all(both)
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(keysInvalidated(0)).toEqual([['list', 'today'], ['sidebar']])
+    stop()
   })
 
   it('stop cancels a pending retry and a pending refetch', () => {
