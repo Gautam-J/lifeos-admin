@@ -98,6 +98,7 @@ revoke all on public.v_inbox, public.v_today, public.v_upcoming, public.v_anytim
 -- Supabase grants anon and authenticated everything on new tables; row
 -- security alone kept them out of checklist_items, now the grant goes too.
 revoke all on public.checklist_items from anon, authenticated;
+revoke all on sequence public.checklist_items_id_seq from anon, authenticated;
 
 -- No row data in the payload: the listener reads what it needs.
 -- +goose StatementBegin
@@ -137,8 +138,26 @@ create policy lifeos_admin_all on public.checklist_items for all to lifeos_admin
 revoke execute on all functions in schema lifeos_admin from public, anon, authenticated;
 grant execute on all functions in schema lifeos_admin to lifeos_admin;
 
+-- Claude's SQL connector (role postgres) reads the views. A function in a view
+-- is checked against the querying role, so it needs these rights explicitly.
+grant usage on schema lifeos_admin to postgres;
+grant execute on function lifeos_admin.today(), lifeos_admin.list_inbox(), lifeos_admin.list_today(date),
+  lifeos_admin.list_upcoming(date), lifeos_admin.list_anytime(date), lifeos_admin.list_someday(),
+  lifeos_admin.list_logbook(int, int), lifeos_admin.list_trash(), lifeos_admin.list_area(bigint, date),
+  lifeos_admin.list_project(bigint) to postgres;
+grant select on public.v_inbox, public.v_today, public.v_upcoming, public.v_anytime, public.v_someday, public.v_logbook
+  to postgres;
+
 -- +goose Down
 set local lock_timeout = '5s';
+
+revoke select on public.v_inbox, public.v_today, public.v_upcoming, public.v_anytime, public.v_someday, public.v_logbook
+  from postgres;
+revoke execute on function lifeos_admin.today(), lifeos_admin.list_inbox(), lifeos_admin.list_today(date),
+  lifeos_admin.list_upcoming(date), lifeos_admin.list_anytime(date), lifeos_admin.list_someday(),
+  lifeos_admin.list_logbook(int, int), lifeos_admin.list_trash(), lifeos_admin.list_area(bigint, date),
+  lifeos_admin.list_project(bigint) from postgres;
+revoke usage on schema lifeos_admin from postgres;
 
 drop policy lifeos_admin_all on public.checklist_items;
 drop policy lifeos_admin_all on public.todos;
@@ -170,5 +189,7 @@ drop function lifeos_admin.list_today(date);
 drop function lifeos_admin.list_inbox();
 drop function lifeos_admin.today();
 
--- Up took execute from public on the older functions: give it back.
+-- Up took execute from public on the older functions and gave it to
+-- lifeos_admin: undo both.
+revoke execute on all functions in schema lifeos_admin from lifeos_admin;
 grant execute on all functions in schema lifeos_admin to public;

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -102,22 +103,22 @@ func TestListAnytime(t *testing.T) {
 	mustQuery(t, admin, `insert into areas(name) values ('A1') returning id`, &a1)
 	mustQuery(t, admin, `insert into areas(name) values ('A2') returning id`, &a2)
 	mustQuery(t, admin, `insert into projects(name, area_id) values ('P1', $1) returning id`, &p1, a1)
-	any := func(extra map[string]string) map[string]string {
+	inAnytime := func(extra map[string]string) map[string]string {
 		extra["list"] = "'anytime'"
 		return extra
 	}
-	add(t, admin, "a2 own", any(map[string]string{"area_id": fmt.Sprint(a2)}))
-	add(t, admin, "a1 project 2", any(map[string]string{"project_id": fmt.Sprint(p1), "sort_order": "2"}))
-	add(t, admin, "a1 project 1", any(map[string]string{"project_id": fmt.Sprint(p1), "sort_order": "1"}))
-	add(t, admin, "a1 own", any(map[string]string{"area_id": fmt.Sprint(a1)}))
-	add(t, admin, "loose", any(map[string]string{}))
-	add(t, admin, "started", any(map[string]string{"start_on": d}))
-	add(t, admin, "scheduled", any(map[string]string{"start_on": "'2026-12-01'"}))
+	add(t, admin, "a2 own", inAnytime(map[string]string{"area_id": fmt.Sprint(a2)}))
+	add(t, admin, "a1 project 2", inAnytime(map[string]string{"project_id": fmt.Sprint(p1), "sort_order": "2"}))
+	add(t, admin, "a1 project 1", inAnytime(map[string]string{"project_id": fmt.Sprint(p1), "sort_order": "1"}))
+	add(t, admin, "a1 own", inAnytime(map[string]string{"area_id": fmt.Sprint(a1)}))
+	add(t, admin, "loose", inAnytime(map[string]string{}))
+	add(t, admin, "started", inAnytime(map[string]string{"start_on": d}))
+	add(t, admin, "scheduled", inAnytime(map[string]string{"start_on": "'2026-12-01'"}))
 	add(t, admin, "someday", map[string]string{"list": "'someday'"})
 	add(t, admin, "inbox", nil)
-	add(t, admin, "done", any(map[string]string{"status": "'done'"}))
-	add(t, admin, "trashed", any(map[string]string{"trashed": "true"}))
-	add(t, admin, "template", any(map[string]string{"repeat_rule": `'{"raw":"x"}'`}))
+	add(t, admin, "done", inAnytime(map[string]string{"status": "'done'"}))
+	add(t, admin, "trashed", inAnytime(map[string]string{"trashed": "true"}))
+	add(t, admin, "template", inAnytime(map[string]string{"repeat_rule": `'{"raw":"x"}'`}))
 
 	// Unlinked first, then by area (a project counts in its area): the area's
 	// own to-dos, then its projects.
@@ -218,10 +219,33 @@ func TestListProject(t *testing.T) {
 
 func TestListsUseISTDate(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
-	var same bool
-	if err := app.QueryRow(context.Background(),
-		`select lifeos_admin.today() = (now() at time zone 'Asia/Kolkata')::date`).Scan(&same); err != nil || !same {
-		t.Errorf("today() equals the IST date = %v, %v", same, err)
+	ctx := context.Background()
+	ist, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// today() must not depend on the session's time zone.
+	for _, zone := range []string{"UTC", "Pacific/Kiritimati", "America/Los_Angeles"} {
+		conn, err := app.Acquire(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := time.Now().In(ist).Format("2006-01-02")
+		if _, err := conn.Exec(ctx, `set time zone '`+zone+`'`); err != nil {
+			t.Fatal(err)
+		}
+		var got time.Time
+		err = conn.QueryRow(ctx, `select lifeos_admin.today()`).Scan(&got)
+		conn.Exec(ctx, `reset time zone`)
+		conn.Release()
+		if err != nil {
+			t.Fatal(err)
+		}
+		after := time.Now().In(ist).Format("2006-01-02")
+		// Either side of a midnight that passed during the query is right.
+		if g := got.Format("2006-01-02"); g != before && g != after {
+			t.Errorf("today() in zone %s = %s, want the IST date %s", zone, g, before)
+		}
 	}
 	add(t, admin, "tomorrow", map[string]string{"start_on": "'2026-11-30'"})
 	wantTitles(t, titles(t, app, `select title from lifeos_admin.list_today('2026-11-30')`), "tomorrow")
@@ -267,7 +291,7 @@ func TestNotifyOnChange(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	ctx := context.Background()
 	id := add(t, admin, "t", nil)
-	var area int64
+	var area, project int64
 	mustQuery(t, admin, `insert into areas(name) values ('Home') returning id`, &area)
 
 	conn, err := admin.Acquire(ctx)
@@ -278,23 +302,42 @@ func TestNotifyOnChange(t *testing.T) {
 	if _, err := conn.Exec(ctx, `listen lifeos_changes`); err != nil {
 		t.Fatal(err)
 	}
-	wait := func(want string) {
+	// Each step changes one row and must send exactly one notification.
+	step := func(table, op string, change func() int64) {
 		t.Helper()
+		rowID := change()
 		wctx, cancel := context.WithTimeout(ctx, time.Second)
 		defer cancel()
 		n, err := conn.Conn().WaitForNotification(wctx)
 		if err != nil {
-			t.Fatalf("waiting for %s: %v", want, err)
+			t.Fatalf("%s %s: %v", table, op, err)
 		}
-		if n.Payload != want {
+		if want := fmt.Sprintf(`{"table" : %q, "id" : %d, "op" : %q}`, table, rowID, op); n.Payload != want {
 			t.Errorf("payload %s, want %s", n.Payload, want)
 		}
 	}
-
-	mustExec(t, app, `update todos set title = 'u' where id = $1`, id)
-	wait(fmt.Sprintf(`{"table" : "todos", "id" : %d, "op" : "UPDATE"}`, id))
-	mustExec(t, admin, `delete from areas where id = $1`, area)
-	wait(fmt.Sprintf(`{"table" : "areas", "id" : %d, "op" : "DELETE"}`, area))
+	step("todos", "UPDATE", func() int64 {
+		mustExec(t, app, `update todos set title = 'u' where id = $1`, id)
+		return id
+	})
+	step("todos", "INSERT", func() int64 { return add(t, app, "new", nil) })
+	step("projects", "INSERT", func() int64 {
+		mustQuery(t, admin, `insert into projects(name) values ('Paint') returning id`, &project)
+		return project
+	})
+	step("projects", "UPDATE", func() int64 {
+		mustExec(t, admin, `update projects set name = 'Paint 2' where id = $1`, project)
+		return project
+	})
+	step("checklist_items", "INSERT", func() int64 {
+		var item int64
+		mustQuery(t, app, `insert into checklist_items(todo_id, title, sort_order) values ($1, 'x', 0) returning id`, &item, id)
+		return item
+	})
+	step("areas", "DELETE", func() int64 {
+		mustExec(t, admin, `delete from areas where id = $1`, area)
+		return area
+	})
 }
 
 func TestGrantsAreTight(t *testing.T) {
@@ -315,6 +358,15 @@ func TestGrantsAreTight(t *testing.T) {
 	mustExec(t, app, `delete from checklist_items where id = $1`, item)
 	if got := titles(t, app, `select name from areas union all select name from projects`); len(got) != 0 {
 		t.Errorf("unexpected rows %v", got)
+	}
+	// The app reads areas and projects and never writes them.
+	for _, q := range []string{
+		`insert into areas(name) values ('x')`, `update areas set name = 'x'`, `delete from areas`,
+		`insert into projects(name) values ('x')`, `update projects set name = 'x'`, `delete from projects`,
+	} {
+		if _, err := app.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Errorf("lifeos_admin %q: %v, want permission denied", q, err)
+		}
 	}
 
 	// The rights themselves, since a view over a function anon cannot run
@@ -340,12 +392,60 @@ func TestGrantsAreTight(t *testing.T) {
 	defer conn.Exec(ctx, `reset role`)
 	for _, q := range []string{
 		`select * from v_today`, `select * from v_logbook`,
-		`select * from checklist_items`,
+		`select * from checklist_items`, `select nextval('checklist_items_id_seq')`,
 		`select * from lifeos_admin.list_inbox()`, `select lifeos_admin.today()`,
 	} {
 		if _, err := conn.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("anon %q: %v, want permission denied", q, err)
 		}
+	}
+}
+
+// Claude's SQL connector (role postgres, no superuser, bypasses row security)
+// reads the views, so every function in them needs a grant to it.
+func TestPostgresRoleReadsViews(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	var super bool
+	mustQuery(t, admin, `select rolsuper from pg_roles where rolname = 'postgres'`, &super)
+
+	var has bool
+	mustQuery(t, admin, `select has_schema_privilege('postgres', 'lifeos_admin', 'usage')`, &has)
+	if !has {
+		t.Error("postgres has no usage on schema lifeos_admin")
+	}
+	for _, f := range []string{"today()", "list_inbox()", "list_today(date)", "list_upcoming(date)", "list_anytime(date)",
+		"list_someday()", "list_logbook(int, int)", "list_trash()", "list_area(bigint, date)", "list_project(bigint)"} {
+		mustQuery(t, admin, `select has_function_privilege('postgres', $1, 'execute')`, &has, "lifeos_admin."+f)
+		if !has {
+			t.Errorf("postgres cannot execute %s", f)
+		}
+	}
+	for _, v := range []string{"v_inbox", "v_today", "v_upcoming", "v_anytime", "v_someday", "v_logbook"} {
+		mustQuery(t, admin, `select has_table_privilege('postgres', $1, 'select')`, &has, "public."+v)
+		if !has {
+			t.Errorf("postgres cannot select from %s", v)
+		}
+	}
+	if super {
+		t.Log("postgres is a superuser on this server: only the privilege checks above prove anything")
+		return
+	}
+	// On the live server postgres reads the tables through Supabase's default privileges.
+	mustExec(t, admin, `grant select on todos, projects, areas to postgres`)
+	add(t, admin, "today", map[string]string{"start_on": "lifeos_admin.today()"})
+	conn, err := admin.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `set role postgres`); err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Exec(ctx, `reset role`)
+	var n int
+	if err := conn.QueryRow(ctx, `select count(*) from v_today`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("postgres reads %d rows from v_today, err %v; want 1", n, err)
 	}
 }
 
@@ -380,6 +480,10 @@ func TestListsDownReverses(t *testing.T) {
 	}
 	if n := count(`select count(*) from information_schema.table_privileges where grantee = 'lifeos_admin' and table_schema = 'public'`); n != 0 {
 		t.Errorf("%d grants to lifeos_admin left", n)
+	}
+	if n := count(`select count(*) from pg_proc where pronamespace = 'lifeos_admin'::regnamespace
+		and exists (select 1 from aclexplode(proacl) a where a.grantee = 'lifeos_admin'::regrole)`); n != 0 {
+		t.Errorf("%d functions still list lifeos_admin in their ACL", n)
 	}
 	if n := count(`select has_function_privilege('anon', 'lifeos_admin.clear_area_when_project()', 'execute')::int`); n != 1 {
 		t.Error("execute on the older functions was not given back to public")

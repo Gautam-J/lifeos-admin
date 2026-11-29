@@ -16,6 +16,15 @@ BEGIN
   END LOOP;
 END $$;
 
+-- On the live server `postgres` is not a superuser but bypasses row security
+-- (it is the role of Claude's SQL connector). Created if missing; an existing
+-- one on the test server is left as it is.
+DO $$
+BEGIN
+  CREATE ROLE postgres NOLOGIN BYPASSRLS;
+EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+END $$;
+
 -- Supabase gives anon and authenticated every right on each new table, sequence
 -- and function in schema public (default privileges of supabase_admin and
 -- postgres on the live server). Emulate that for the role that runs the
