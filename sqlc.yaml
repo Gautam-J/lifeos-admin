@@ -1,0 +1,30 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: [sqlc/schema.sql, internal/testdb/baseline.sql, migrations]
+    queries: queries
+    gen:
+      go:
+        package: store
+        out: internal/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: pg_catalog.numeric
+            nullable: true
+            go_type: { type: float64, pointer: true }
+          - db_type: date
+            go_type: { import: time, type: Time }
+          - db_type: date
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: pg_catalog.timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: pg_catalog.timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }

@@ -1,0 +1,366 @@
+package todos
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Gautam-J/lifeos-admin/internal/store"
+)
+
+// ErrNotFound is returned for an unknown id, and for a repeat template, which no list shows.
+var ErrNotFound = errors.New("not found")
+
+type Project struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	AreaID *int64 `json:"area_id"`
+	Status string `json:"status"`
+}
+
+type Area struct {
+	ID       int64     `json:"id"`
+	Name     string    `json:"name"`
+	Emoji    string    `json:"emoji"`
+	Projects []Project `json:"projects"`
+}
+
+type Sidebar struct {
+	Areas []Area    `json:"areas"`
+	Loose []Project `json:"projects"` // active projects without an area
+	Today int       `json:"today"`
+	Inbox int       `json:"inbox"`
+}
+
+type ProjectTodos struct {
+	Project Project `json:"project"`
+	Todos   []Todo  `json:"todos"`
+}
+
+type AreaPage struct {
+	Area     Area           `json:"area"`
+	Todos    []Todo         `json:"todos"`
+	Projects []ProjectTodos `json:"projects"`
+}
+
+type ChecklistItem struct {
+	ID        int64   `json:"id"`
+	TodoID    int64   `json:"todo_id"`
+	Title     string  `json:"title"`
+	Done      bool    `json:"done"`
+	SortOrder float64 `json:"sort_order"`
+}
+
+type Service struct {
+	pool *pgxpool.Pool
+	q    *store.Queries
+	now  func() time.Time
+}
+
+func NewService(pool *pgxpool.Pool, now func() time.Time) *Service {
+	return &Service{pool: pool, q: store.New(pool), now: now}
+}
+
+// todoRow has the fields of Todo in the same order, so Todo(row) converts it.
+// The queries are written by hand: sqlc loses the nullability of the columns
+// of a "setof public.todos" function.
+type todoRow struct {
+	ID             int64      `db:"id"`
+	Title          string     `db:"title"`
+	Notes          string     `db:"notes"`
+	List           string     `db:"list"`
+	Status         string     `db:"status"`
+	AreaID         *int64     `db:"area_id"`
+	ProjectID      *int64     `db:"project_id"`
+	StartOn        *string    `db:"start_on"`
+	DueOn          *string    `db:"due_on"`
+	RemindAt       *time.Time `db:"remind_at"`
+	DoneAt         *time.Time `db:"done_at"`
+	Trashed        bool       `db:"trashed"`
+	SortOrder      *float64   `db:"sort_order"`
+	ChecklistTotal int        `db:"checklist_total"`
+	CreatedAt      time.Time  `db:"created_at"`
+}
+
+// Explicit columns, never "*": the generated search column stays in the database.
+// from is a table or function with alias t.
+func todoSelect(from string) string {
+	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
+		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order,
+		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at
+		from ` + from + ` t `
+}
+
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func collect(ctx context.Context, db querier, sql string, args ...any) ([]Todo, error) {
+	rows, err := db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	rs, err := pgx.CollectRows(rows, pgx.RowToStructByName[todoRow])
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Todo, len(rs))
+	for i, r := range rs {
+		out[i] = Todo(r)
+	}
+	return out, nil
+}
+
+// one returns the single to-do of a query, or ErrNotFound.
+func one(ctx context.Context, db querier, sql string, args ...any) (Todo, error) {
+	ts, err := collect(ctx, db, sql, args...)
+	if err != nil {
+		return Todo{}, err
+	}
+	if len(ts) == 0 {
+		return Todo{}, ErrNotFound
+	}
+	return ts[0], nil
+}
+
+// mapErr turns a foreign key violation (a link to a to-do, area or project
+// that does not exist) into ErrInvalid, so the caller can answer 400.
+func mapErr(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23503" {
+		return invalid("linked row does not exist")
+	}
+	return err
+}
+
+func (s *Service) List(ctx context.Context, name string, offset int) ([]Todo, error) {
+	today := Today(s.now())
+	var from string
+	var args []any
+	switch name {
+	case "inbox":
+		from = "lifeos_admin.list_inbox()"
+	case "today":
+		from, args = "lifeos_admin.list_today($1::text::date)", []any{today}
+	case "upcoming":
+		from, args = "lifeos_admin.list_upcoming($1::text::date)", []any{today}
+	case "anytime":
+		from, args = "lifeos_admin.list_anytime($1::text::date)", []any{today}
+	case "someday":
+		from = "lifeos_admin.list_someday()"
+	case "logbook":
+		from, args = "lifeos_admin.list_logbook(100, $1)", []any{offset}
+	case "trash":
+		from = "lifeos_admin.list_trash()"
+	default:
+		return nil, invalid("list %q", name)
+	}
+	// A function with "order by" keeps its order when it is the only source.
+	return collect(ctx, s.pool, todoSelect(from), args...)
+}
+
+func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
+	areas, err := s.q.ListAreas(ctx)
+	if err != nil {
+		return Sidebar{}, err
+	}
+	projects, err := s.q.ListActiveProjects(ctx)
+	if err != nil {
+		return Sidebar{}, err
+	}
+	sb := Sidebar{Areas: make([]Area, len(areas)), Loose: []Project{}}
+	byID := map[int64]int{}
+	for i, a := range areas {
+		sb.Areas[i] = Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji, Projects: []Project{}}
+		byID[a.ID] = i
+	}
+	for _, r := range projects {
+		p := Project(r)
+		if i, ok := byID[derefID(p.AreaID)]; ok {
+			sb.Areas[i].Projects = append(sb.Areas[i].Projects, p)
+		} else {
+			sb.Loose = append(sb.Loose, p)
+		}
+	}
+	today, err := s.q.CountToday(ctx, Today(s.now()))
+	if err != nil {
+		return Sidebar{}, err
+	}
+	inbox, err := s.q.CountInbox(ctx)
+	if err != nil {
+		return Sidebar{}, err
+	}
+	sb.Today, sb.Inbox = int(today), int(inbox)
+	return sb, nil
+}
+
+func derefID(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func (s *Service) Area(ctx context.Context, id int64) (AreaPage, error) {
+	a, err := s.q.GetArea(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AreaPage{}, ErrNotFound
+	} else if err != nil {
+		return AreaPage{}, err
+	}
+	todos, err := collect(ctx, s.pool, todoSelect("lifeos_admin.list_area($1, $2::text::date)"), id, Today(s.now()))
+	if err != nil {
+		return AreaPage{}, err
+	}
+	page := AreaPage{Area: Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji}, Todos: todos, Projects: []ProjectTodos{}}
+	projects, err := s.q.ListActiveProjects(ctx)
+	if err != nil {
+		return AreaPage{}, err
+	}
+	for _, r := range projects {
+		if derefID(r.AreaID) != id {
+			continue
+		}
+		pt, err := s.projectTodos(ctx, Project(r))
+		if err != nil {
+			return AreaPage{}, err
+		}
+		page.Projects = append(page.Projects, pt)
+	}
+	return page, nil
+}
+
+func (s *Service) projectTodos(ctx context.Context, p Project) (ProjectTodos, error) {
+	todos, err := collect(ctx, s.pool, todoSelect("lifeos_admin.list_project($1)"), p.ID)
+	return ProjectTodos{Project: p, Todos: todos}, err
+}
+
+func (s *Service) Project(ctx context.Context, id int64) (ProjectTodos, error) {
+	p, err := s.q.GetProject(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProjectTodos{}, ErrNotFound
+	} else if err != nil {
+		return ProjectTodos{}, err
+	}
+	return s.projectTodos(ctx, Project(p))
+}
+
+func (s *Service) Get(ctx context.Context, id int64) (Todo, []ChecklistItem, error) {
+	t, err := one(ctx, s.pool, todoSelect("public.todos")+"where t.id = $1 and t.repeat_rule is null", id)
+	if err != nil {
+		return Todo{}, nil, err
+	}
+	rows, err := s.q.ListChecklist(ctx, id)
+	if err != nil {
+		return Todo{}, nil, err
+	}
+	items := make([]ChecklistItem, len(rows))
+	for i, r := range rows {
+		items[i] = ChecklistItem(r)
+	}
+	return t, items, nil
+}
+
+func (s *Service) Create(ctx context.Context, title, notes string, target Target) (Todo, error) {
+	t, err := New(title, notes, target, s.now())
+	if err != nil {
+		return Todo{}, err
+	}
+	id, err := s.q.InsertTodo(ctx, store.InsertTodoParams{
+		Title: t.Title, Notes: &t.Notes, List: t.List, AreaID: t.AreaID, ProjectID: t.ProjectID, StartOn: t.StartOn,
+	})
+	if err != nil {
+		return Todo{}, mapErr(err)
+	}
+	return one(ctx, s.pool, todoSelect("public.todos")+"where t.id = $1", id)
+}
+
+func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Todo{}, err
+	}
+	defer tx.Rollback(ctx)
+	t, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1 and t.repeat_rule is null for update of t", id)
+	if err != nil {
+		return Todo{}, err
+	}
+	t2, err := Apply(t, a, s.now())
+	if err != nil {
+		return Todo{}, err
+	}
+	err = s.q.WithTx(tx).UpdateTodo(ctx, store.UpdateTodoParams{
+		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
+		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn,
+		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed,
+	})
+	if err != nil {
+		return Todo{}, mapErr(err)
+	}
+	return t2, tx.Commit(ctx)
+}
+
+func (s *Service) Search(ctx context.Context, q string) ([]Todo, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return []Todo{}, nil
+	}
+	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+	return collect(ctx, s.pool, todoSelect("public.todos")+`
+		where t.status in ('open', 'done') and not t.trashed and t.repeat_rule is null
+		  and (t.search @@ websearch_to_tsquery('simple', $1) or t.title ilike '%' || $2 || '%')
+		order by t.created_at desc, t.id desc limit 50`, q, like)
+}
+
+func (s *Service) AddChecklistItem(ctx context.Context, todoID int64, title string) (ChecklistItem, error) {
+	title, err := cleanTitle(title)
+	if err != nil {
+		return ChecklistItem{}, err
+	}
+	r, err := s.q.AddChecklistItem(ctx, store.AddChecklistItemParams{TodoID: todoID, Title: title})
+	if err != nil {
+		if errors.Is(mapErr(err), ErrInvalid) {
+			return ChecklistItem{}, ErrNotFound // the only link is the to-do
+		}
+		return ChecklistItem{}, err
+	}
+	return ChecklistItem(r), nil
+}
+
+func (s *Service) SetChecklistItem(ctx context.Context, id int64, title *string, done *bool) (ChecklistItem, error) {
+	if title != nil {
+		clean, err := cleanTitle(*title)
+		if err != nil {
+			return ChecklistItem{}, err
+		}
+		title = &clean
+	}
+	var doneAt *time.Time
+	if done != nil && *done {
+		n := s.now().UTC()
+		doneAt = &n
+	}
+	r, err := s.q.SetChecklistItem(ctx, store.SetChecklistItemParams{ID: id, Title: title, Done: done, DoneAt: doneAt})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ChecklistItem{}, ErrNotFound
+	} else if err != nil {
+		return ChecklistItem{}, err
+	}
+	return ChecklistItem(r), nil
+}
+
+func (s *Service) DeleteChecklistItem(ctx context.Context, id int64) error {
+	n, err := s.q.DeleteChecklistItem(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
