@@ -8,6 +8,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
@@ -49,6 +52,40 @@ from d, (values
 	('Book flights', null, 'anytime', 'done', 'Work', null, null, null, now())
 ) as v(title, notes, list, status, area, project, days, remind, done_at)`
 
+// insert is the helper of the browser tests: POST /e2e/insert adds a to-do
+// through the admin pool, as another writer would, so a test can watch it
+// appear. The body is {"title", "list", "start_days", "due_days", "remind"}:
+// list defaults to inbox, the days count from today in IST (absent: none)
+// and remind is an IST time "HH:MM" on the start day.
+const insert = `
+insert into todos (title, list, start_on, due_on, remind_at)
+select $1, $2, d.today + $3::int, d.today + $4::int, (d.today + $3::int + $5::time) at time zone 'Asia/Kolkata'
+from (select (now() at time zone 'Asia/Kolkata')::date as today) d`
+
+func insertHandler(admin *pgxpool.Pool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Title     string
+			List      string
+			StartDays *int `json:"start_days"`
+			DueDays   *int `json:"due_days"`
+			Remind    *string
+		}
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.Title == "" {
+			http.Error(w, "need a JSON body with a title", http.StatusBadRequest)
+			return
+		}
+		if b.List == "" {
+			b.List = "inbox"
+		}
+		if _, err := admin.Exec(r.Context(), insert, b.Title, b.List, b.StartDays, b.DueDays, b.Remind); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}
+}
+
 // TestServe serves the app until SIGTERM. It writes a token to e2e/.token
 // once the server listens.
 func TestServe(t *testing.T) {
@@ -75,17 +112,21 @@ func TestServe(t *testing.T) {
 		<-listenDone
 	})
 
-	handler := web.NewRouter(web.Deps{
+	router := web.NewRouter(web.Deps{
 		Check:  access.NewCheck(a.Issuer, a.Audience),
 		Static: webui.Dist(),
 		Events: hub,
 		Todos:  todos.NewService(app, time.Now),
 	})
+	// The helper is only here, never in the production router.
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /e2e/insert", insertHandler(admin))
+	mux.Handle("/", router)
 	ln, err := net.Listen("tcp", "127.0.0.1:8601")
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: handler}
+	server := &http.Server{Handler: mux}
 	go server.Serve(ln)
 	t.Cleanup(func() { server.Close() })
 

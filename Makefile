@@ -14,7 +14,7 @@ ARGS ?=
 SQLC_VERSION = 1.31.1
 SQLC = $(shell go env GOPATH)/bin/sqlc
 
-.PHONY: tools generate web web-dist build test migrate run install e2e-server
+.PHONY: tools generate web web-dist build test migrate run install e2e-server e2e
 
 # Installs the code generator that is not a Go module of this repo.
 tools:
@@ -60,3 +60,16 @@ test: generate web-dist
 e2e-server: generate web-dist
 	go test -c -tags e2e -o bin/e2e-server ./e2e/server
 	cd e2e/server && ../../bin/e2e-server -test.run TestServe -test.timeout 0 -test.v
+
+# Runs the browser tests against e2e-server, which it starts and stops with
+# SIGTERM (that removes e2e/.token and drops the test database). Run `npm ci`
+# in e2e/ one time; Chromium (headless shell) comes from ~/.cache/ms-playwright.
+e2e: generate web-dist
+	go test -c -tags e2e -o bin/e2e-server ./e2e/server
+	rm -f e2e/.token
+	(cd e2e/server && exec ../../bin/e2e-server -test.run TestServe -test.timeout 30m) & \
+	server=$$!; \
+	trap 'kill -TERM $$server 2>/dev/null; wait $$server 2>/dev/null; rm -f $(CURDIR)/e2e/.token' EXIT; \
+	for i in $$(seq 1 120); do [ -s e2e/.token ] && break; kill -0 $$server 2>/dev/null || exit 1; sleep 0.5; done; \
+	[ -s e2e/.token ] || exit 1; \
+	cd e2e && npx playwright test

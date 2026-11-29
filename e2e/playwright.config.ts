@@ -21,5 +21,6 @@ export default defineConfig({
     viewport: { width: 393, height: 852 },
     baseURL: 'http://127.0.0.1:8601',
     extraHTTPHeaders: { 'Cf-Access-Jwt-Assertion': token },
+    trace: 'retain-on-failure',
   },
 })
