@@ -1,6 +1,5 @@
 import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, SquareX, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { applyAction } from '../actions'
 import { shortDate, timeOfDay, todayIST, whenText } from '../dates'
 import type { Action, Todo } from '../types'
 import { useAct } from '../useAct'
@@ -55,11 +54,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   }
   const pick = (a: Action) => {
     if (a.type !== 'remind') setSheet(null)
-    act(todo, a).then((ok) => {
-      // The rules leave a reminder on its day when the When day changes; Things moves it with the to-do.
-      if (ok && todo.remind_at && a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))
-        act(applyAction(todo, a, new Date()), { type: 'remind', time: timeOfDay(todo.remind_at) })
-    })
+    act(todo, a) // a new When day moves the reminder with it (ruling R25, in the rules)
   }
   const onKeyDown = (e: KeyboardEvent) => {
     // Esc inside a sheet (a portal, outside the card's DOM) is the sheet's; the bar is inside the card.

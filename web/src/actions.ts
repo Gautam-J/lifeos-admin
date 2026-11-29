@@ -27,9 +27,12 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
     case 'when':
       switch (a.kind) {
         case 'today':
-          return { ...t, start_on: today(now), list: 'anytime' }
-        case 'date':
-          return { ...t, start_on: dateArg(a.date), list: 'anytime' }
+        case 'date': {
+          const day = a.kind === 'today' ? today(now) : dateArg(a.date)
+          // Ruling R25: the reminder moves with the day, at its time of day in IST.
+          const time = t.remind_at && new Date(Date.parse(t.remind_at) + IST_OFFSET_MS).toISOString().slice(11, 23)
+          return { ...t, start_on: day, list: 'anytime', remind_at: time ? new Date(`${day}T${time}+05:30`).toISOString() : t.remind_at }
+        }
         case 'someday':
           return { ...t, list: 'someday', start_on: null, remind_at: null }
         case 'clear':

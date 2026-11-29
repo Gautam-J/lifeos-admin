@@ -74,6 +74,15 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 				}
 			}
 			t.StartOn, t.List = &d, "anytime"
+			if t.RemindAt != nil { // ruling R25: the reminder moves with the day, at its time of day in IST
+				day, err := time.ParseInLocation("2006-01-02", d, ist)
+				if err != nil {
+					return t, invalid("date %q", d)
+				}
+				at := t.RemindAt.In(ist)
+				moved := time.Date(day.Year(), day.Month(), day.Day(), at.Hour(), at.Minute(), at.Second(), at.Nanosecond(), ist).UTC()
+				t.RemindAt = &moved
+			}
 		case "someday":
 			t.List, t.StartOn, t.RemindAt = "someday", nil, nil
 		case "clear":

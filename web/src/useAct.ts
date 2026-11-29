@@ -205,13 +205,9 @@ function release(qc: QueryClient) {
 }
 
 // act(todo, action) changes every screen at once, then asks the server; when
-// the server refuses, the screens go back and a toast says so. It resolves
-// true once the server took the action.
-export function useAct(): (todo: Todo, action: Action) => Promise<boolean> {
+// the server refuses, the screens go back and a toast says so.
+export function useAct(): (todo: Todo, action: Action) => void {
   const qc = useQueryClient()
-  const { mutateAsync } = useMutation(actOptions(qc, useContext(KeepContext)))
-  return (todo, action) => mutateAsync({ todo, action }).then(
-    () => true,
-    () => false,
-  )
+  const { mutate } = useMutation(actOptions(qc, useContext(KeepContext)))
+  return (todo, action) => mutate({ todo, action })
 }
