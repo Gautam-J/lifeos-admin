@@ -96,6 +96,11 @@ func todoSelect(from string) string {
 		from ` + from + ` t `
 }
 
+// listSelect reads a list function in the order the function returns its rows.
+func listSelect(fn string) string {
+	return todoSelect(fn+" with ordinality") + "order by t.ordinality"
+}
+
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
@@ -111,9 +116,20 @@ func collect(ctx context.Context, db querier, sql string, args ...any) ([]Todo, 
 	}
 	out := make([]Todo, len(rs))
 	for i, r := range rs {
+		// pgx scans timestamptz into time.Local; instants cross the API in UTC.
+		r.CreatedAt = r.CreatedAt.UTC()
+		r.RemindAt, r.DoneAt = utc(r.RemindAt), utc(r.DoneAt)
 		out[i] = Todo(r)
 	}
 	return out, nil
+}
+
+func utc(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
 }
 
 // one returns the single to-do of a query, or ErrNotFound.
@@ -154,14 +170,16 @@ func (s *Service) List(ctx context.Context, name string, offset int) ([]Todo, er
 	case "someday":
 		from = "lifeos_admin.list_someday()"
 	case "logbook":
+		if offset < 0 {
+			return nil, invalid("offset %d", offset)
+		}
 		from, args = "lifeos_admin.list_logbook(100, $1)", []any{offset}
 	case "trash":
 		from = "lifeos_admin.list_trash()"
 	default:
 		return nil, invalid("list %q", name)
 	}
-	// A function with "order by" keeps its order when it is the only source.
-	return collect(ctx, s.pool, todoSelect(from), args...)
+	return collect(ctx, s.pool, listSelect(from), args...)
 }
 
 func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
@@ -213,11 +231,11 @@ func (s *Service) Area(ctx context.Context, id int64) (AreaPage, error) {
 	} else if err != nil {
 		return AreaPage{}, err
 	}
-	todos, err := collect(ctx, s.pool, todoSelect("lifeos_admin.list_area($1, $2::text::date)"), id, Today(s.now()))
+	todos, err := collect(ctx, s.pool, listSelect("lifeos_admin.list_area($1, $2::text::date)"), id, Today(s.now()))
 	if err != nil {
 		return AreaPage{}, err
 	}
-	page := AreaPage{Area: Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji}, Todos: todos, Projects: []ProjectTodos{}}
+	page := AreaPage{Area: Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji, Projects: []Project{}}, Todos: todos, Projects: []ProjectTodos{}}
 	projects, err := s.q.ListActiveProjects(ctx)
 	if err != nil {
 		return AreaPage{}, err
@@ -236,7 +254,7 @@ func (s *Service) Area(ctx context.Context, id int64) (AreaPage, error) {
 }
 
 func (s *Service) projectTodos(ctx context.Context, p Project) (ProjectTodos, error) {
-	todos, err := collect(ctx, s.pool, todoSelect("lifeos_admin.list_project($1)"), p.ID)
+	todos, err := collect(ctx, s.pool, listSelect("lifeos_admin.list_project($1)"), p.ID)
 	return ProjectTodos{Project: p, Todos: todos}, err
 }
 
@@ -302,7 +320,15 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 	if err != nil {
 		return Todo{}, mapErr(err)
 	}
-	return t2, tx.Commit(ctx)
+	// Read the stored row back: triggers may have changed it.
+	stored, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1", id)
+	if err != nil {
+		return Todo{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Todo{}, err
+	}
+	return stored, nil
 }
 
 func (s *Service) Search(ctx context.Context, q string) ([]Todo, error) {

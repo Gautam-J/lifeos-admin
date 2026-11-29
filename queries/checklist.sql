@@ -11,7 +11,10 @@ returning id, todo_id, title, done, sort_order;
 update public.checklist_items set
   title = coalesce(sqlc.narg(title), title),
   done = coalesce(sqlc.narg(done), done),
-  done_at = case when sqlc.narg(done)::boolean is null then done_at else sqlc.narg(done_at)::timestamptz end
+  -- Ticking an item that is already done keeps its done_at.
+  done_at = case when sqlc.narg(done)::boolean is null then done_at
+                 when sqlc.narg(done)::boolean then coalesce(done_at, sqlc.narg(done_at)::timestamptz)
+                 end
 where id = sqlc.arg(id)
 returning id, todo_id, title, done, sort_order;
 

@@ -2,9 +2,12 @@ package todos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -374,6 +377,137 @@ func TestSearchFindsNotes(t *testing.T) {
 	}
 	if got, err := s.Search(ctx, "  "); err != nil || len(got) != 0 {
 		t.Errorf("blank: %v %v", got, err)
+	}
+}
+
+func TestInstantsAreUTCOnNonUTCHost(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("X", 5*3600+1800)
+	t.Cleanup(func() { time.Local = old })
+	s, _ := newService(t)
+	ctx := context.Background()
+	td, _ := s.Create(ctx, "x", "", Target{Kind: "inbox"})
+	at := "09:30"
+	for _, a := range []Action{{Type: "remind", Time: &at}, {Type: "complete"}} {
+		if _, err := s.Act(ctx, td.ID, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _, err := s.Get(ctx, td.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	for _, k := range []string{"remind_at", "done_at", "created_at"} {
+		if v, _ := m[k].(string); !strings.HasSuffix(v, "Z") {
+			t.Errorf("%s = %v, want UTC", k, m[k])
+		}
+	}
+	acted, err := s.Act(ctx, td.ID, Action{Type: "notes", Value: ptr("n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acted.CreatedAt.Location() != time.UTC {
+		t.Errorf("Act created_at zone = %v", acted.CreatedAt.Location())
+	}
+}
+
+func TestListLogbookRejectsNegativeOffset(t *testing.T) {
+	s, _ := newService(t)
+	if _, err := s.List(context.Background(), "logbook", -1); !errors.Is(err, ErrInvalid) {
+		t.Errorf("err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestListKeepsFunctionOrder(t *testing.T) {
+	s, pool := newService(t)
+	c := seed(t, pool, `insert into todos (title, sort_order) values ('c', 3)`)
+	a := seed(t, pool, `insert into todos (title, sort_order) values ('a', 1)`)
+	b := seed(t, pool, `insert into todos (title, sort_order) values ('b', 2)`)
+	got, _ := s.List(context.Background(), "inbox", 0)
+	if !slices.Equal(ids(got), []int64{a, b, c}) {
+		t.Errorf("order = %v", ids(got))
+	}
+}
+
+func TestActReturnsStoredRow(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	ctx := context.Background()
+	var area, project int64
+	admin.QueryRow(ctx, `insert into areas (name) values ('Home') returning id`).Scan(&area)
+	admin.QueryRow(ctx, `insert into projects (name, area_id, status) values ('P', $1, 'active') returning id`, area).Scan(&project)
+	td, _ := s.Create(ctx, "x", "", Target{Kind: "area", ID: area})
+	got, err := s.Act(ctx, td.ID, Action{Type: "move", To: "project", ID: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _, _ := s.Get(ctx, td.ID)
+	if got.AreaID != nil || got.ProjectID == nil || !reflect.DeepEqual(got, stored) {
+		t.Errorf("got %+v, stored %+v", got, stored)
+	}
+}
+
+func TestActUnknownLinkIsInvalid(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	td, _ := s.Create(ctx, "x", "", Target{Kind: "inbox"})
+	for _, to := range []string{"area", "project"} {
+		if _, err := s.Act(ctx, td.ID, Action{Type: "move", To: to, ID: 999}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("move to unknown %s: err = %v", to, err)
+		}
+	}
+	got, _, _ := s.Get(ctx, td.ID)
+	if got.List != "inbox" || got.AreaID != nil || got.ProjectID != nil {
+		t.Errorf("row changed: %+v", got)
+	}
+}
+
+func TestAreaPageProjectsIsNotNull(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	var a int64
+	admin.QueryRow(context.Background(), `insert into areas (name) values ('Home') returning id`).Scan(&a)
+	page, err := s.Area(context.Background(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(page)
+	if strings.Contains(string(b), "null") {
+		t.Errorf("json has null: %s", b)
+	}
+}
+
+func TestChecklistTickKeepsDoneAt(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	td, _ := s.Create(ctx, "x", "", Target{Kind: "inbox"})
+	item, _ := s.AddChecklistItem(ctx, td.ID, "one")
+	done := true
+	if _, err := s.SetChecklistItem(ctx, item.ID, nil, &done); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `update checklist_items set done_at = '2020-01-01Z' where id = $1`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetChecklistItem(ctx, item.ID, nil, &done); err != nil {
+		t.Fatal(err)
+	}
+	var at time.Time
+	pool.QueryRow(ctx, `select done_at from checklist_items where id = $1`, item.ID).Scan(&at)
+	if at.Year() != 2020 {
+		t.Errorf("done_at = %v, want kept", at)
+	}
+	undone := false
+	if _, err := s.SetChecklistItem(ctx, item.ID, nil, &undone); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	pool.QueryRow(ctx, `select count(*) from checklist_items where id = $1 and done_at is null`, item.ID).Scan(&n)
+	if n != 1 {
+		t.Error("done_at not cleared on untick")
 	}
 }
 
