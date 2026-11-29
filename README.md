@@ -72,20 +72,20 @@ they hold your to-dos.
 
 1. **Backup.** `docker exec supabase-db pg_dump -U supabase_admin -d postgres -n public --no-owner -Fc > ~/backups/lifeos-before-release1-$(date +%F).dump`
    (a folder outside the repo). Check that the file is not empty.
-2. **Checks before.** `LIFEOS_CHECK_DATABASE_URL=<live url> scripts/checks.sh before <dir>`.
-   It is read-only (every session is `default_transaction_read_only=on`) and it
+2. **Checks before.** `( set -a; . deploy/.env; set +a; export LIFEOS_CHECK_DATABASE_URL="$LIFEOS_MIGRATE_DATABASE_URL"; scripts/checks.sh before <dir> )`.
+   Never type the URL: it holds the password and would land in your shell
+   history. It is read-only (every session is `default_transaction_read_only=on`) and it
    keeps the snapshot as a local file. Compare its numbers with the dry run of
    the same day: they must be the same unless you changed to-dos in between.
-3. **Migrate.** `LIFEOS_MIGRATE_DATABASE_URL=<live url> bin/lifeos-admin migrate --live`.
-   Take the URL from `deploy/.env` for this one command only (for example in
-   a subshell: `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`).
-   `make migrate` refuses live on purpose. `--live` is the only way to
+3. **Migrate.** `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`.
+   The URL comes from `deploy/.env` inside the subshell, for this one command
+   only; never type it. `make migrate` refuses live on purpose. `--live` is the only way to
    unlock live: no environment variable does.
 4. **Export and backfill.** `python3 -I scripts/things_export.py <copy of main.sqlite> > <csv>`,
-   then `bin/lifeos-admin backfill-things <csv> --live` (same URL as step 3).
+   then `( set -a; . deploy/.env; set +a; bin/lifeos-admin backfill-things <csv> --live )`.
    It runs once: a second run is refused and changes nothing; `--again` (a
    separate flag from `--live`) runs it one more time.
-5. **Checks after.** `LIFEOS_CHECK_DATABASE_URL=<live url> scripts/checks.sh after --csv <csv> <dir>`.
+5. **Checks after.** `( set -a; . deploy/.env; set +a; export LIFEOS_CHECK_DATABASE_URL="$LIFEOS_MIGRATE_DATABASE_URL"; scripts/checks.sh after --csv <csv> <dir> )`.
    Every line must say `ok`. Compare the counts with the dry run of the same
    day: to-dos, checklist items, area-fix rows, to-dos by list. The open
    to-dos by list may differ by the to-dos you finished since the export.
@@ -93,7 +93,9 @@ they hold your to-dos.
    the checks of "First deploy".
 
 To go back (no new writes yet): `migrate down --live` three times, then
-`scripts/checks.sh after --down <dir>`.
+`scripts/checks.sh after --down <dir>` (same subshell as step 2). The table
+`lifeos_admin.backfill_runs` survives `migrate down`, so after a rollback the
+backfill refuses to run: to redo it, run `backfill-things <csv> --again --live`.
 
 ## Spike (2026-11-29)
 
