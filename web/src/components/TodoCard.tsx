@@ -105,7 +105,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
           onBlur={notes.save}
           className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-[#717782] [field-sizing:content]"
         />
-        {checklist && <Checklist todoId={todo.id} startAdding={checklist === 'adding'} />}
+        {checklist && <Checklist todo={todo} startAdding={checklist === 'adding'} />}
         <div className="mt-[35px] ml-[34px] flex items-end gap-2">
           <div className="min-w-0 flex-1 text-[16px]">
             {(when || time) && (

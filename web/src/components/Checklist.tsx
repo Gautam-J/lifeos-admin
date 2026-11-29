@@ -1,49 +1,103 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Check, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { addChecklistItem, deleteChecklistItem, setChecklistItem, type ChecklistItem } from '../api'
 import { todoQuery } from '../queries'
+import type { Todo } from '../types'
 import { refetchWhenIdle } from '../useAct'
 import { showToast } from './Toast'
 
-type Op =
+export type Op =
   | { type: 'add'; item: ChecklistItem } // item: the new one, with a negative id until the server answers
   | { type: 'set'; item: ChecklistItem; patch: { title?: string; done?: boolean } } // item: as it was
   | { type: 'delete'; item: ChecklistItem }
 let temps = 0
 
-// The checklist of a card: round boxes, a tap on the text renames, "+" adds,
-// ✕ on the last focused item deletes. Each change shows at once and goes
-// back with a toast when the server refuses it.
-export function Checklist({ todoId, startAdding = false }: { todoId: number; startAdding?: boolean }) {
-  const qc = useQueryClient()
-  const { queryKey } = todoQuery(todoId)
-  const { data } = useQuery(todoQuery(todoId))
-  const edit = (f: (items: ChecklistItem[]) => ChecklistItem[]) => qc.setQueryData(queryKey, (d) => d && { ...d, checklist: f(d.checklist) })
-  const { mutate } = useMutation({
+// Each optimistic write of an item is a version v that remembers the item
+// it replaced, as in useAct: an answer or a refusal touches the item only
+// while its own version shows, so a newer pending change to the same item
+// stays. A refusal under a newer version takes back only its own fields.
+type Item = ChecklistItem & { v?: number }
+let versions = 0
+const replaced = new Map<number, Item | undefined>()
+const refused = new Set<number>()
+function before(v: number): Item | undefined {
+  let t = replaced.get(v)
+  while (t?.v && refused.has(t.v)) t = replaced.get(t.v)
+  return t
+}
+
+// The mutation of the checklist, apart so it can be tested without React.
+export function checklistOptions(qc: QueryClient, todo: Todo) {
+  const { queryKey } = todoQuery(todo.id)
+  // An item added before the checklist has loaded still shows: the to-do's entry starts from the card's to-do.
+  const edit = (f: (items: Item[]) => Item[]) => qc.setQueryData(queryKey, (d) => ({ todo: d?.todo ?? todo, checklist: f(d?.checklist ?? []) }))
+  const current = (id: number): Item | undefined => qc.getQueryData(queryKey)?.checklist.find((i) => i.id === id)
+  return {
+    mutationKey: ['checklist'],
     mutationFn: (op: Op) =>
       op.type === 'add'
-        ? addChecklistItem(todoId, op.item.title)
+        ? addChecklistItem(todo.id, op.item.title)
         : op.type === 'set'
           ? setChecklistItem(op.item.id, op.patch)
           : deleteChecklistItem(op.item.id).then(() => op.item),
     onMutate: async (op: Op) => {
       await qc.cancelQueries({ queryKey })
-      const index = data?.checklist.findIndex((i) => i.id === op.item.id) ?? -1
-      if (op.type === 'add') edit((items) => [...items, op.item])
-      if (op.type === 'set') edit((items) => items.map((i) => (i.id === op.item.id ? { ...i, ...op.patch } : i)))
+      const v = ++versions
+      const old = current(op.item.id)
+      const index = qc.getQueryData(queryKey)?.checklist.findIndex((i) => i.id === op.item.id) ?? -1
+      replaced.set(v, old)
+      if (op.type === 'add') edit((items) => [...items, { ...op.item, v }])
+      if (op.type === 'set') edit((items) => items.map((i) => (i.id === op.item.id ? { ...i, ...op.patch, v } : i)))
       if (op.type === 'delete') edit((items) => items.filter((i) => i.id !== op.item.id))
-      return index
+      return { v, index }
     },
-    onSuccess: (saved: ChecklistItem, op: Op) => op.type !== 'delete' && edit((items) => items.map((i) => (i.id === op.item.id ? saved : i))),
-    onError: (_e, op: Op, index?: number) => {
+    onSuccess: (saved: ChecklistItem, op: Op, ctx?: { v: number }) => {
+      if (op.type !== 'delete') edit((items) => items.map((i) => (i.id === op.item.id && i.v === ctx?.v ? saved : i)))
+    },
+    onError: (_e: unknown, op: Op, ctx?: { v: number; index: number }) => {
+      if (!ctx) return showToast("Couldn't save. Try again.")
+      refused.add(ctx.v)
       if (op.type === 'add') edit((items) => items.filter((i) => i.id !== op.item.id))
-      if (op.type === 'set') edit((items) => items.map((i) => (i.id === op.item.id ? op.item : i)))
-      if (op.type === 'delete') edit((items) => items.toSpliced(Math.max(0, index ?? 0), 0, op.item))
+      if (op.type === 'set') {
+        const old = replaced.get(ctx.v)
+        const fields = Object.keys(op.patch) as (keyof typeof op.patch)[]
+        const patch = op.patch
+        edit((items) =>
+          items.map((i) => {
+            if (i.id !== op.item.id || !old) return i
+            if (i.v === ctx.v) return before(ctx.v) ?? i
+            // A newer change is pending on it: take back only this change's fields, where they still show.
+            const back = { ...i }
+            for (const k of fields) if (i[k] === patch[k]) Object.assign(back, { [k]: old[k] })
+            return back
+          }),
+        )
+      }
+      if (op.type === 'delete' && !current(op.item.id)) {
+        const item = replaced.get(ctx.v) ?? op.item
+        edit((items) => items.toSpliced(Math.max(0, ctx.index), 0, item))
+      }
       showToast("Couldn't save. Try again.")
     },
-    onSettled: () => refetchWhenIdle(qc),
-  })
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['checklist'] }) <= 1) {
+        replaced.clear() // nothing left to roll back
+        refused.clear()
+      }
+      refetchWhenIdle(qc)
+    },
+  }
+}
+
+// The checklist of a card: round boxes, a tap on the text renames, "+" adds,
+// ✕ on the last focused item deletes. Each change shows at once and goes
+// back with a toast when the server refuses it.
+export function Checklist({ todo, startAdding = false }: { todo: Todo; startAdding?: boolean }) {
+  const todoId = todo.id
+  const qc = useQueryClient()
+  const { data } = useQuery(todoQuery(todoId))
+  const { mutate } = useMutation(checklistOptions(qc, todo))
   const [active, setActive] = useState<number | null>(null)
   const [adding, setAdding] = useState(startAdding)
   const [draft, setDraft] = useState('')
