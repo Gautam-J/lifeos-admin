@@ -21,6 +21,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/todos"
 	"github.com/Gautam-J/lifeos-admin/internal/web"
 	"github.com/Gautam-J/lifeos-admin/migrations"
 	webui "github.com/Gautam-J/lifeos-admin/web"
@@ -94,10 +95,15 @@ func serve() error {
 		return fmt.Errorf("database: %w", err)
 	}
 
+	hub := events.NewHub(25 * time.Second)
+	listenCtx, stopListen := context.WithCancel(ctx)
+	defer stopListen()
+	go events.Listen(listenCtx, pool, hub)
 	handler := web.NewRouter(web.Deps{
 		Check:  access.NewCheck("https://"+team+".cloudflareaccess.com", aud),
 		Static: webui.Dist(),
-		Events: events.NewHub(25 * time.Second),
+		Events: hub,
+		Todos:  todos.NewService(pool, time.Now),
 	})
 
 	listener, err := net.Listen("tcp", listenAddr)

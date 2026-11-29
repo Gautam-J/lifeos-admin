@@ -2,7 +2,6 @@
 package web
 
 import (
-	"encoding/json"
 	"io/fs"
 	"net/http"
 	"path"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/todos"
 )
 
 // Deps holds what the router needs.
@@ -20,6 +20,7 @@ type Deps struct {
 	// Static holds the built app: index.html and assets/.
 	Static fs.FS
 	Events *events.Hub
+	Todos  *todos.Service
 }
 
 // NewRouter returns the handler of the service. The check of Cloudflare
@@ -27,6 +28,7 @@ type Deps struct {
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Get("/api/events", d.Events.ServeHTTP)
+	(&api{todos: d.Todos}).routes(r)
 	r.Handle("/api/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	}))
@@ -61,10 +63,4 @@ func cacheControl(name string) string {
 		return "public, max-age=31536000, immutable"
 	}
 	return "no-cache"
-}
-
-func writeError(w http.ResponseWriter, status int, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }

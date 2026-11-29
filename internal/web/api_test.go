@@ -1,0 +1,234 @@
+package web_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Gautam-J/lifeos-admin/internal/access"
+	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/testaccess"
+	"github.com/Gautam-J/lifeos-admin/internal/testdb"
+	"github.com/Gautam-J/lifeos-admin/internal/todos"
+	"github.com/Gautam-J/lifeos-admin/internal/web"
+)
+
+// 00:30 on 30 Nov in IST.
+var apiNow = time.Date(2026, 11, 29, 19, 0, 0, 0, time.UTC)
+
+type apiEnv struct {
+	h     http.Handler
+	token string
+	admin *pgxpool.Pool
+	app   *pgxpool.Pool
+}
+
+func newAPI(t *testing.T) *apiEnv {
+	t.Helper()
+	admin, app := testdb.NewAdmin(t)
+	ta := testaccess.New(t)
+	h := web.NewRouter(web.Deps{
+		Check:  access.NewCheck(ta.Issuer, ta.Audience),
+		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
+		Events: events.NewHub(time.Hour),
+		Todos:  todos.NewService(app, func() time.Time { return apiNow }),
+	})
+	return &apiEnv{h: h, token: ta.Token(), admin: admin, app: app}
+}
+
+func (e *apiEnv) do(method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set(testaccess.Header, e.token)
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	return rec
+}
+
+// call checks the status and decodes the JSON answer.
+func (e *apiEnv) call(t *testing.T, method, path, body string, status int) map[string]json.RawMessage {
+	t.Helper()
+	rec := e.do(method, path, body)
+	if rec.Code != status {
+		t.Fatalf("%s %s = %d %s, want %d", method, path, rec.Code, rec.Body, status)
+	}
+	if rec.Code == http.StatusNoContent {
+		return nil
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("body %q: %v", rec.Body, err)
+	}
+	return out
+}
+
+func (e *apiEnv) seed(t *testing.T, sql string) int64 {
+	t.Helper()
+	var id int64
+	if err := e.admin.QueryRow(context.Background(), sql+" returning id").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func unmarshal[T any](t *testing.T, raw json.RawMessage) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatalf("%s: %v", raw, err)
+	}
+	return v
+}
+
+func (e *apiEnv) create(t *testing.T, body string) todos.Todo {
+	t.Helper()
+	return unmarshal[todos.Todo](t, e.call(t, "POST", "/api/todos", body, http.StatusCreated)["todo"])
+}
+
+func TestSidebar(t *testing.T) {
+	e := newAPI(t)
+	e.seed(t, `insert into areas (name) values ('Home')`)
+	out := e.call(t, "GET", "/api/sidebar", "", 200)
+	if got := unmarshal[[]todos.Area](t, out["areas"]); len(got) != 1 || got[0].Name != "Home" {
+		t.Errorf("areas = %+v", got)
+	}
+}
+
+func TestListAndOffset(t *testing.T) {
+	e := newAPI(t)
+	e.create(t, `{"title":"a","target":{"kind":"inbox"}}`)
+	if got := e.call(t, "GET", "/api/lists/inbox", "", 200); len(unmarshal[[]todos.Todo](t, got["todos"])) != 1 {
+		t.Errorf("inbox = %s", got["todos"])
+	}
+	e.call(t, "GET", "/api/lists/logbook?offset=0", "", 200)
+	for _, p := range []string{"/api/lists/nope", "/api/lists/inbox?offset=x", "/api/lists/logbook?offset=-1"} {
+		e.call(t, "GET", p, "", 400)
+	}
+}
+
+func TestAreaAndProject(t *testing.T) {
+	e := newAPI(t)
+	a := e.seed(t, `insert into areas (name) values ('Home')`)
+	p := e.seed(t, `insert into projects (name, area_id) values ('Fix', `+strconv.FormatInt(a, 10)+`)`)
+	e.call(t, "GET", "/api/areas/"+strconv.FormatInt(a, 10), "", 200)
+	e.call(t, "GET", "/api/projects/"+strconv.FormatInt(p, 10), "", 200)
+	e.call(t, "GET", "/api/areas/9999", "", 404)
+	e.call(t, "GET", "/api/projects/9999", "", 404)
+	for _, bad := range []string{"x", "0", "-3"} {
+		e.call(t, "GET", "/api/areas/"+bad, "", 400)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	e := newAPI(t)
+	e.create(t, `{"title":"pay rent","target":{"kind":"inbox"}}`)
+	out := e.call(t, "GET", "/api/search?q=rent", "", 200)
+	if got := unmarshal[[]todos.Todo](t, out["todos"]); len(got) != 1 {
+		t.Errorf("search = %s", out["todos"])
+	}
+}
+
+func TestCreateAndGet(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"pay rent","notes":"n","target":{"kind":"today"}}`)
+	out := e.call(t, "GET", "/api/todos/"+strconv.FormatInt(td.ID, 10), "", 200)
+	if got := unmarshal[todos.Todo](t, out["todo"]); got.Title != "pay rent" || got.Notes != "n" {
+		t.Errorf("todo = %+v", got)
+	}
+	if string(out["checklist"]) != "[]" {
+		t.Errorf("checklist = %s, want []", out["checklist"])
+	}
+}
+
+func TestCreateBlankTitleIs400(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/todos", `{"title":"   ","target":{"kind":"inbox"}}`, 400)
+}
+
+func TestCreateOtherTargetsGoToInbox(t *testing.T) {
+	e := newAPI(t)
+	for _, kind := range []string{"upcoming", "logbook", "trash", "search", "empty", ""} {
+		td := e.create(t, `{"title":"x","target":{"kind":"`+kind+`"}}`)
+		if td.List != "inbox" {
+			t.Errorf("kind %q: list = %q, want inbox", kind, td.List)
+		}
+	}
+	if td := e.create(t, `{"title":"y"}`); td.List != "inbox" {
+		t.Errorf("no target: list = %q, want inbox", td.List)
+	}
+}
+
+func TestCreateUnknownFieldIs400(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/todos", `{"title":"x","bogus":1}`, 400)
+	e.call(t, "POST", "/api/todos", `not json`, 400)
+}
+
+func TestBodyTooLargeIs413(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/todos", `{"title":"x","notes":"`+strings.Repeat("a", 65<<10)+`"}`, 413)
+}
+
+func TestUnknownTodoIs404(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "GET", "/api/todos/9999", "", 404)
+	e.call(t, "POST", "/api/todos/9999/actions", `{"type":"trash"}`, 404)
+	e.call(t, "POST", "/api/todos/9999/checklist", `{"title":"x"}`, 404)
+	e.call(t, "PATCH", "/api/checklist/9999", `{"done":true}`, 404)
+	e.call(t, "DELETE", "/api/checklist/9999", "", 404)
+	e.call(t, "GET", "/api/todos/abc", "", 400)
+}
+
+func TestActionReturnsTodo(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"x","target":{"kind":"inbox"}}`)
+	path := "/api/todos/" + strconv.FormatInt(td.ID, 10) + "/actions"
+	out := e.call(t, "POST", path, `{"type":"complete"}`, 200)
+	if got := unmarshal[todos.Todo](t, out["todo"]); got.Status != "done" {
+		t.Errorf("status = %q, want done", got.Status)
+	}
+	e.call(t, "POST", path, `{"type":"title","value":" "}`, 400)
+	e.call(t, "POST", path, `{"type":"nope"}`, 400)
+}
+
+func TestChecklistRoutes(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"x","target":{"kind":"inbox"}}`)
+	id := strconv.FormatInt(td.ID, 10)
+	out := e.call(t, "POST", "/api/todos/"+id+"/checklist", `{"title":"step"}`, 201)
+	item := unmarshal[todos.ChecklistItem](t, out["item"])
+	if item.Title != "step" || item.TodoID != td.ID {
+		t.Errorf("item = %+v", item)
+	}
+	e.call(t, "POST", "/api/todos/"+id+"/checklist", `{"title":" "}`, 400)
+
+	ip := "/api/checklist/" + strconv.FormatInt(item.ID, 10)
+	out = e.call(t, "PATCH", ip, `{"done":true,"title":"step 2"}`, 200)
+	if got := unmarshal[todos.ChecklistItem](t, out["item"]); !got.Done || got.Title != "step 2" {
+		t.Errorf("patched = %+v", got)
+	}
+	e.call(t, "DELETE", ip, "", 204)
+	e.call(t, "DELETE", ip, "", 404)
+}
+
+func TestUnexpectedErrorIs500WithoutDetail(t *testing.T) {
+	e := newAPI(t)
+	e.app.Close()
+	rec := e.do("GET", "/api/sidebar", "")
+	if rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != `{"error":"internal error"}` {
+		t.Errorf("got %d %s", rec.Code, rec.Body)
+	}
+}

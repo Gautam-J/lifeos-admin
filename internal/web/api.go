@@ -1,0 +1,254 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Gautam-J/lifeos-admin/internal/todos"
+)
+
+// maxBody is the largest body that a route reads.
+const maxBody = 64 << 10
+
+type api struct {
+	todos *todos.Service
+}
+
+func (a *api) routes(r chi.Router) {
+	r.Get("/api/sidebar", a.sidebar)
+	r.Get("/api/lists/{name}", a.list)
+	r.Get("/api/areas/{id}", a.area)
+	r.Get("/api/projects/{id}", a.project)
+	r.Get("/api/search", a.search)
+	r.Post("/api/todos", a.create)
+	r.Get("/api/todos/{id}", a.get)
+	r.Post("/api/todos/{id}/actions", a.act)
+	r.Post("/api/todos/{id}/checklist", a.addItem)
+	r.Patch("/api/checklist/{id}", a.setItem)
+	r.Delete("/api/checklist/{id}", a.deleteItem)
+}
+
+// writeJSON answers with v. API data must not be cached by a browser or Cloudflare.
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Warn("api: write answer", "err", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// fail answers with the status of a service error. The client never sees
+// the text of an unexpected one.
+func fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, todos.ErrInvalid):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, todos.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not found")
+	default:
+		slog.Error("api: request failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+	}
+}
+
+// routeID reads {id} and answers 400 when it is not a positive number.
+func routeID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return 0, false
+	}
+	return id, true
+}
+
+// decode reads the body of r into v and answers the error itself. It
+// reports whether the body is usable.
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	d.DisallowUnknownFields()
+	err := d.Decode(v)
+	if err == nil {
+		return true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		writeError(w, http.StatusRequestEntityTooLarge, "the body is larger than 64 KB")
+	} else {
+		writeError(w, http.StatusBadRequest, "the body is not valid JSON")
+	}
+	return false
+}
+
+func (a *api) sidebar(w http.ResponseWriter, r *http.Request) {
+	sb, err := a.todos.Sidebar(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sb)
+}
+
+func (a *api) list(w http.ResponseWriter, r *http.Request) {
+	offset := 0
+	if s := r.URL.Query().Get("offset"); s != "" {
+		var err error
+		if offset, err = strconv.Atoi(s); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid offset")
+			return
+		}
+	}
+	ts, err := a.todos.List(r.Context(), chi.URLParam(r, "name"), offset)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todos": ts})
+}
+
+func (a *api) area(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	page, err := a.todos.Area(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (a *api) project(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	page, err := a.todos.Project(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (a *api) search(w http.ResponseWriter, r *http.Request) {
+	ts, err := a.todos.Search(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todos": ts})
+}
+
+func (a *api) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	t, items, err := a.todos.Get(r.Context(), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todo": t, "checklist": items})
+}
+
+func (a *api) create(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Title  string       `json:"title"`
+		Notes  string       `json:"notes"`
+		Target todos.Target `json:"target"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	switch body.Target.Kind {
+	case "inbox", "today", "anytime", "someday", "area", "project":
+	default: // "+" in Upcoming, Logbook, Trash or Search creates in the Inbox
+		body.Target = todos.Target{Kind: "inbox"}
+	}
+	t, err := a.todos.Create(r.Context(), body.Title, body.Notes, body.Target)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"todo": t})
+}
+
+func (a *api) act(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var action todos.Action
+	if !decode(w, r, &action) {
+		return
+	}
+	t, err := a.todos.Act(r.Context(), id, action)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todo": t})
+}
+
+func (a *api) addItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Title string `json:"title"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.todos.AddChecklistItem(r.Context(), id, body.Title)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"item": item})
+}
+
+func (a *api) setItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Title *string `json:"title"`
+		Done  *bool   `json:"done"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.todos.SetChecklistItem(r.Context(), id, body.Title, body.Done)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+}
+
+func (a *api) deleteItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.todos.DeleteChecklistItem(r.Context(), id); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
