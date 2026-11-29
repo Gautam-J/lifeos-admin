@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // The server (e2e/server, `make e2e-server`) writes its token here.
-const token = readFileSync(join(__dirname, '.token'), 'utf8').trim()
+const tokenFile = join(__dirname, '.token')
+if (!existsSync(tokenFile)) throw new Error('e2e/.token is missing: start the dev server with `make e2e-server`')
+const token = readFileSync(tokenFile, 'utf8').trim()
 
 export default defineConfig({
   testDir: '.',

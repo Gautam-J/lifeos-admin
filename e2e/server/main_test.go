@@ -52,6 +52,10 @@ from d, (values
 // TestServe serves the app until SIGTERM. It writes a token to e2e/.token
 // once the server listens.
 func TestServe(t *testing.T) {
+	// First, so a signal during the setup still ends the test and runs the cleanups.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+
 	admin, app := testdb.NewAdmin(t)
 	if _, err := admin.Exec(context.Background(), seed); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -93,8 +97,5 @@ func TestServe(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(tokenFile) })
 	t.Log("serving on http://127.0.0.1:8601")
-
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 	<-stop
 }
