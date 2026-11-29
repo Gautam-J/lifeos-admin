@@ -1,4 +1,7 @@
 -- +goose Up
+-- Give up after 5 s instead of queueing every request behind a lock on todos.
+set local lock_timeout = '5s';
+
 alter table public.todos
   add column list text not null default 'inbox' constraint todos_list_check check (list in ('inbox', 'anytime', 'someday')),
   add column sort_order double precision,
@@ -54,6 +57,8 @@ alter table public.todos add column search tsvector
 create index todos_search_idx on public.todos using gin (search);
 
 -- +goose Down
+set local lock_timeout = '5s';
+
 drop index public.todos_search_idx;
 alter table public.todos drop column search;
 
@@ -63,11 +68,14 @@ drop trigger todos_clear_area on public.todos;
 drop function lifeos_admin.clear_area_when_project();
 alter table public.todos drop constraint todos_one_link;
 
--- Only where area_id is still null, so a newer area choice is not overwritten.
+-- Only for a to-do still in a project and with no area, and only if the area
+-- still exists: a to-do that left its project or got a new area keeps what the
+-- user chose, and a deleted area would break the foreign key.
 alter table public.todos disable trigger touch;
 update public.todos t set area_id = f.area_id
   from lifeos_admin.area_fix_20261129 f
-  where t.id = f.todo_id and t.area_id is null;
+  where t.id = f.todo_id and t.area_id is null and t.project_id is not null
+    and exists (select 1 from public.areas a where a.id = f.area_id);
 alter table public.todos enable trigger touch;
 
 alter table public.todos

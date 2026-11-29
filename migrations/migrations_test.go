@@ -3,10 +3,12 @@ package migrations_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Gautam-J/lifeos-admin/internal/testdb"
@@ -49,7 +51,7 @@ func TestAreaFixRecordsAndClears(t *testing.T) {
 	if err := db.QueryRow(`select updated_at from todos where id = 1`).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := migrations.Up(context.Background(), db); err != nil {
+	if err := migrations.UpTo(context.Background(), db, 2); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,10 +89,10 @@ func TestDownRestoresArea(t *testing.T) {
 	if err := db.QueryRow(`select updated_at from todos where id = 1`).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := migrations.Up(ctx, db); err != nil {
+	if err := migrations.UpTo(ctx, db, 2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := migrations.Down(ctx, db); err != nil {
+	if err := migrations.DownTo(ctx, db, 1); err != nil {
 		t.Fatal(err)
 	}
 
@@ -111,7 +113,8 @@ func TestDownRestoresArea(t *testing.T) {
 	if err := db.QueryRow(`select
 		(select count(*) from pg_constraint where conname = 'todos_one_link')
 		+ (select count(*) from pg_trigger where tgrelid = 'public.todos'::regclass and tgname in ('todos_clear_area', 'todos_clear_notified'))
-		+ (select count(*) from pg_proc where pronamespace = 'lifeos_admin'::regnamespace)
+		+ (select count(*) from pg_proc where pronamespace = 'lifeos_admin'::regnamespace
+			and proname in ('clear_area_when_project', 'clear_notified_on_remind_change'))
 		+ (select count(*) from pg_class where relname in ('todos_search_idx', 'area_fix_20261129'))`).Scan(&objs); err != nil {
 		t.Fatal(err)
 	}
@@ -134,15 +137,68 @@ func TestDownRevertsExactlyOneStep(t *testing.T) {
 	if _, err := migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
 	}
+	applied := func() []int {
+		rows, err := db.Query(`select version_id from lifeos_admin.goose_db_version
+			where is_applied and version_id > 0 order by version_id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var v []int
+		for rows.Next() {
+			var n int
+			if err := rows.Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			v = append(v, n)
+		}
+		return v
+	}
+	before := applied()
+	if len(before) < 2 {
+		t.Fatalf("applied versions = %v, want at least 2", before)
+	}
 	if _, err := migrations.Down(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	var latest int
-	if err := db.QueryRow(`select max(version_id) from lifeos_admin.goose_db_version where is_applied`).Scan(&latest); err != nil {
+	if got, want := applied(), before[:len(before)-1]; !slices.Equal(got, want) {
+		t.Errorf("applied versions after one Down = %v, want %v", got, want)
+	}
+}
+
+// The guard of Down: an area is put back only for a to-do that is still in
+// a project, and only if the area still exists.
+func TestDownRestoreGuard(t *testing.T) {
+	db := testdb.Baseline(t)
+	ctx := context.Background()
+	seedBoth(t, db)
+	for _, q := range []string{
+		`insert into areas (id, name) overriding system value values (2, 'Work')`,
+		`insert into projects (id, name, area_id) overriding system value values (20, 'Ship', 2)`,
+		`insert into todos (id, title, area_id, project_id) overriding system value values
+			(4, 'D', 2, 20), (5, 'E', 1, 10)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrations.UpTo(ctx, db, 2); err != nil {
 		t.Fatal(err)
 	}
-	if latest != 1 {
-		t.Errorf("latest applied version after Up and one Down = %d, want 1", latest)
+	// After Up: A and E (area 1) and D (area 2) are in a project and have no area.
+	for _, q := range []string{
+		`update todos set project_id = null where id = 5`, // E left its project
+		`delete from areas where id = 2`,                  // the area of D is gone
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrations.DownTo(ctx, db, 1); err != nil {
+		t.Fatalf("Down with a deleted area: %v", err)
+	}
+	if got := []int{areaOf(t, db, 1), areaOf(t, db, 4), areaOf(t, db, 5)}; !slices.Equal(got, []int{1, -1, -1}) {
+		t.Errorf("area_id of A, D, E = %v, want [1 -1 -1]", got)
 	}
 }
 
@@ -172,6 +228,24 @@ func TestBothLinksClearArea(t *testing.T) {
 	mustExec(t, admin, `update todos set project_id = null, area_id = 1 where id = $1`, id)
 	if a := areaIs(t, admin, id); a == nil || *a != 1 {
 		t.Errorf("area_id after moving to an area = %v, want 1", a)
+	}
+}
+
+// The trigger hides the check, so test the check with the trigger off.
+func TestOneLinkCheck(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	var n int
+	if err := admin.QueryRow(ctx, `select count(*) from pg_constraint where conname = 'todos_one_link'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("constraint todos_one_link count = %d, %v; want 1", n, err)
+	}
+	mustExec(t, admin, `insert into areas (id, name) overriding system value values (1, 'Home')`)
+	mustExec(t, admin, `insert into projects (id, name, area_id) overriding system value values (10, 'Paint', 1)`)
+	mustExec(t, admin, `alter table todos disable trigger todos_clear_area`)
+	_, err := admin.Exec(ctx, `insert into todos (title, area_id, project_id) values ('x', 1, 10)`)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Errorf("insert with both links and no trigger = %v, want SQLSTATE 23514", err)
 	}
 }
 
