@@ -71,14 +71,14 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
 }
 
 // The rows of a list. A tap on a row opens its card in place; the screen's
-// keep holds which one is open (new rows, with a negative id until the
-// server answers, do not open).
+// keep holds which one is open. A new row has a negative id until the
+// server answers: inert, it takes no tap, key or focus until then.
 export function TodoList({ todos, showArea }: { todos: Todo[]; showArea?: boolean }) {
   const keep = useScreenKeep()
   return (
     <ul>
       {todos.map((t) => (
-        <li key={t.id} className={t.id < 0 ? 'pointer-events-none' : undefined}>
+        <li key={t.id} inert={t.id < 0}>
           {keep?.open === t.id ? (
             <TodoCard
               todo={t}
