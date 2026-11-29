@@ -66,8 +66,9 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  backfill-things <csv> [--again]")
 	fmt.Fprintln(os.Stderr, "                 set list and sort_order from the CSV of scripts/things_export.py;")
 	fmt.Fprintln(os.Stderr, "                 it runs once, and --again runs it one more time")
-	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live server on port 5432")
-	fmt.Fprintln(os.Stderr, "                 unless given --live or LIFEOS_I_MEAN_LIVE=1)")
+	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live database, port 5432,")
+	fmt.Fprintln(os.Stderr, "                 5435 or 6543, and any database without a schema dryrun,")
+	fmt.Fprintln(os.Stderr, "                 unless given --live)")
 }
 
 // requireEnv returns the values of the named variables, in order. It fails
@@ -181,25 +182,21 @@ func migrateDirection(args []string) (down bool, err error) {
 	return false, fmt.Errorf("unexpected arguments %q; use \"migrate\" or \"migrate down\"", args)
 }
 
-// livePort is the port of the live database server. A dry run uses another.
-const livePort = 5432
-
 // takeFlag removes the flag from args and reports whether it was there.
 func takeFlag(args []string, flag string) (rest []string, found bool) {
 	rest = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == flag })
 	return rest, len(rest) < len(args)
 }
 
-// takeLive removes the flag --live from args. It reports whether the flag was
-// there or LIFEOS_I_MEAN_LIVE is 1.
-func takeLive(args []string, getenv func(string) string) (rest []string, live bool) {
-	rest = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--live" })
-	return rest, len(rest) < len(args) || getenv("LIFEOS_I_MEAN_LIVE") == "1"
-}
+// liveProxyPorts are the ports on this host that reach the live database:
+// the server itself (5432) and the session (5435) and transaction (6543)
+// ports of the supabase pooler. A dry run uses another port.
+var liveProxyPorts = []uint16{5432, 5435, 6543}
 
-// refuseLive fails when databaseURL points at the live server (port 5432,
-// also when the URL leaves the port out) and live is false. It does not put
-// the URL in the error, because the URL holds a password.
+// refuseLive fails when databaseURL points at one of liveProxyPorts (also
+// when the URL leaves the port out and PGPORT does too) and live is false.
+// It does not put the URL in the error, because the URL holds a password.
+// This is the first layer; refuseUnlessDryrun asks the server.
 func refuseLive(databaseURL string, live bool) error {
 	cfg, err := pgconn.ParseConfig(databaseURL)
 	if err != nil {
@@ -209,15 +206,36 @@ func refuseLive(databaseURL string, live bool) error {
 		return nil
 	}
 	for _, c := range append([]*pgconn.FallbackConfig{{Port: cfg.Port}}, cfg.Fallbacks...) {
-		if c.Port == livePort {
-			return fmt.Errorf("LIFEOS_MIGRATE_DATABASE_URL points at port %d, the live database; pass --live or set LIFEOS_I_MEAN_LIVE=1 to run it there", livePort)
+		if slices.Contains(liveProxyPorts, c.Port) {
+			return fmt.Errorf("LIFEOS_MIGRATE_DATABASE_URL points at port %d, which reaches the live database; pass --live to run it there", c.Port)
 		}
 	}
 	return nil
 }
 
+// dryrunQuery asks a database whether it is a dry-run copy: scripts/dryrun.sh
+// creates the schema dryrun in the copy, and the live database has none.
+const dryrunQuery = `select to_regnamespace('dryrun') is not null`
+
+// refuseUnlessDryrun is the second layer, whatever the port: it fails unless
+// the row of dryrunQuery says the database has the schema dryrun, or live is
+// true. It runs before the first write.
+func refuseUnlessDryrun(row interface{ Scan(dest ...any) error }, live bool) error {
+	if live {
+		return nil
+	}
+	var isCopy bool
+	if err := row.Scan(&isCopy); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	if !isCopy {
+		return errors.New("the database has no schema dryrun, so it is not a dry-run copy; pass --live to run it on the live database")
+	}
+	return nil
+}
+
 func migrate(args []string) error {
-	args, live := takeLive(args, os.Getenv)
+	args, live := takeFlag(args, "--live")
 	down, err := migrateDirection(args)
 	if err != nil {
 		return err
@@ -236,6 +254,9 @@ func migrate(args []string) error {
 	defer db.Close()
 
 	ctx := context.Background()
+	if err := refuseUnlessDryrun(db.QueryRowContext(ctx, dryrunQuery), live); err != nil {
+		return err
+	}
 	if down {
 		result, err := migrations.Down(ctx, db)
 		if err != nil {
@@ -258,7 +279,7 @@ func migrate(args []string) error {
 }
 
 func backfillThings(args []string) error {
-	args, live := takeLive(args, os.Getenv)
+	args, live := takeFlag(args, "--live")
 	args, again := takeFlag(args, "--again")
 	if len(args) != 1 {
 		return errors.New("usage: lifeos-admin backfill-things <csv> [--again] [--live]")
@@ -285,6 +306,9 @@ func backfillThings(args []string) error {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer pool.Close()
+	if err := refuseUnlessDryrun(pool.QueryRow(ctx, dryrunQuery), live); err != nil {
+		return err
+	}
 	res, err := backfill.Things(ctx, pool, rows, again)
 	if err != nil {
 		return err
