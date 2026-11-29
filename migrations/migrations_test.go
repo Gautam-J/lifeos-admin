@@ -363,3 +363,191 @@ func areaIs(t *testing.T, db *pgxpool.Pool, id int64) *int64 {
 	}
 	return a
 }
+
+// seedChecklists seeds to-dos 1 (two items, the second done), 2 (no items)
+// and 3 (three items out of alphabetical order). It must run before 00003.
+func seedChecklists(t *testing.T, db *sql.DB) {
+	t.Helper()
+	if _, err := db.Exec(`insert into todos (id, title, checklist) overriding system value values
+		(1, 'one', '[{"title":"a","done":false,"done_at":null},{"title":"b","done":true,"done_at":1700000000}]'),
+		(2, 'two', '[]'),
+		(3, 'three', '[{"title":"c","done":true,"done_at":1700000123},{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null}]')`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChecklistCopiedInOrder(t *testing.T) {
+	db := testdb.Baseline(t)
+	ctx := context.Background()
+	if err := migrations.UpTo(ctx, db, 2); err != nil {
+		t.Fatal(err)
+	}
+	seedChecklists(t, db)
+	var before time.Time
+	if err := db.QueryRow(`select updated_at from todos where id = 1`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.UpTo(ctx, db, 3); err != nil {
+		t.Fatal(err)
+	}
+
+	type item struct {
+		todo   int
+		title  string
+		done   bool
+		doneAt string // epoch seconds as text, "" when null
+		order  float64
+	}
+	rows, err := db.Query(`select todo_id, title, done, coalesce(extract(epoch from done_at)::text, ''), sort_order
+		from checklist_items order by todo_id, sort_order`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []item
+	for rows.Next() {
+		var i item
+		if err := rows.Scan(&i.todo, &i.title, &i.done, &i.doneAt, &i.order); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, i)
+	}
+	want := []item{
+		{1, "a", false, "", 0}, {1, "b", true, "1700000000.000000", 1},
+		{3, "c", true, "1700000123.000000", 0}, {3, "a", false, "", 1}, {3, "b", false, "", 2},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("checklist_items = %v, want %v", got, want)
+	}
+	var cols int
+	if err := db.QueryRow(`select count(*) from information_schema.columns
+		where table_schema = 'public' and table_name = 'todos' and column_name = 'checklist'`).Scan(&cols); err != nil || cols != 0 {
+		t.Errorf("todos.checklist columns = %d, %v; want 0", cols, err)
+	}
+	var same bool
+	if err := db.QueryRow(`select updated_at = $1 from todos where id = 1`, before).Scan(&same); err != nil || !same {
+		t.Errorf("updated_at of to-do 1 changed by Up (same=%v, err=%v)", same, err)
+	}
+}
+
+func TestChecklistDownRebuildsJSON(t *testing.T) {
+	db := testdb.Baseline(t)
+	ctx := context.Background()
+	if err := migrations.UpTo(ctx, db, 2); err != nil {
+		t.Fatal(err)
+	}
+	seedChecklists(t, db)
+	var before time.Time
+	if err := db.QueryRow(`select updated_at from todos where id = 1`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.UpTo(ctx, db, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.DownTo(ctx, db, 2); err != nil {
+		t.Fatal(err)
+	}
+
+	for id, want := range map[int]string{
+		1: `[{"title":"a","done":false,"done_at":null},{"title":"b","done":true,"done_at":1700000000}]`,
+		2: `[]`,
+		3: `[{"title":"c","done":true,"done_at":1700000123},{"title":"a","done":false,"done_at":null},{"title":"b","done":false,"done_at":null}]`,
+	} {
+		var eq bool
+		var doneAt sql.NullString
+		if err := db.QueryRow(`select checklist = $2::jsonb, checklist->1->>'done_at' from todos where id = $1`, id, want).Scan(&eq, &doneAt); err != nil {
+			t.Fatal(err)
+		}
+		if !eq {
+			var got string
+			db.QueryRow(`select checklist::text from todos where id = $1`, id).Scan(&got)
+			t.Errorf("to-do %d checklist = %s, want %s", id, got, want)
+		}
+		// A whole number stays a whole number, not 1700000000.000000.
+		if id == 1 && doneAt.String != "1700000000" {
+			t.Errorf("done_at of to-do 1 item b = %q, want 1700000000", doneAt.String)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`select count(*) from pg_class where relname = 'checklist_items'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("checklist_items relations after Down = %d, %v; want 0", n, err)
+	}
+	var same bool
+	if err := db.QueryRow(`select updated_at = $1 from todos where id = 1`, before).Scan(&same); err != nil || !same {
+		t.Errorf("updated_at of to-do 1 changed by Up and Down (same=%v, err=%v)", same, err)
+	}
+	var touch int
+	if err := db.QueryRow(`select count(*) from pg_trigger where tgrelid = 'public.todos'::regclass and tgname = 'touch' and tgenabled = 'O'`).Scan(&touch); err != nil || touch != 1 {
+		t.Errorf("touch trigger on todos enabled = %d, %v; want 1", touch, err)
+	}
+}
+
+func TestChecklistTableShape(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	var rls bool
+	var policies, idx, touch int
+	if err := admin.QueryRow(ctx, `select
+		(select relrowsecurity from pg_class where oid = 'public.checklist_items'::regclass),
+		(select count(*) from pg_policies where tablename = 'checklist_items'),
+		(select count(*) from pg_indexes where tablename = 'checklist_items' and indexdef like '%(todo_id, sort_order)%'),
+		(select count(*) from pg_trigger where tgrelid = 'public.checklist_items'::regclass and tgname = 'touch')`).Scan(&rls, &policies, &idx, &touch); err != nil {
+		t.Fatal(err)
+	}
+	if !rls || policies != 0 || idx != 1 || touch != 1 {
+		t.Errorf("rls=%v policies=%d index=%d touch=%d; want true 0 1 1", rls, policies, idx, touch)
+	}
+
+	// The touch trigger bumps updated_at.
+	var id int64
+	if err := admin.QueryRow(ctx, `insert into todos(title) values ('t') returning id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, admin, `insert into checklist_items (todo_id, title, sort_order) values ($1, 'x', 0)`, id)
+	mustExec(t, admin, `update checklist_items set created_at = now() - interval '1 day', updated_at = now() - interval '1 day' where todo_id = $1`, id)
+	mustExec(t, admin, `update checklist_items set done = true where todo_id = $1`, id)
+	var bumped bool
+	if err := admin.QueryRow(ctx, `select updated_at > now() - interval '1 minute' from checklist_items where todo_id = $1`, id).Scan(&bumped); err != nil || !bumped {
+		t.Errorf("updated_at bumped = %v, %v; want true", bumped, err)
+	}
+
+	// Deleting the to-do deletes its items.
+	mustExec(t, admin, `delete from todos where id = $1`, id)
+	var left int
+	if err := admin.QueryRow(ctx, `select count(*) from checklist_items where todo_id = $1`, id).Scan(&left); err != nil || left != 0 {
+		t.Errorf("items left after deleting the to-do = %d, %v; want 0", left, err)
+	}
+}
+
+func TestAnonSeesNoChecklist(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	var id int64
+	if err := admin.QueryRow(ctx, `insert into todos(title) values ('t') returning id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, admin, `insert into checklist_items (todo_id, title, sort_order) values ($1, 'x', 0)`, id)
+	// Give anon the privilege Supabase gives by default, so that only row
+	// security stands between anon and the rows.
+	mustExec(t, admin, `grant select on checklist_items to anon`)
+
+	conn, err := admin.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `set role anon`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	err = conn.QueryRow(ctx, `select count(*) from checklist_items`).Scan(&n)
+	if _, rerr := conn.Exec(ctx, `reset role`); rerr != nil {
+		t.Fatal(rerr)
+	}
+	if err != nil || n != 0 {
+		t.Errorf("anon sees %d checklist rows, err %v; want 0", n, err)
+	}
+	if err := conn.QueryRow(ctx, `select count(*) from checklist_items`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("admin sees %d checklist rows, err %v; want 1", n, err)
+	}
+}
