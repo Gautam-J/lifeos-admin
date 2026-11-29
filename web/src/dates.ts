@@ -3,22 +3,26 @@
 export { today as todayIST } from './actions'
 
 const DAY_MS = 86_400_000
+// Fixed English names: locales differ ("Sept" in en-GB); Things says "Sep".
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const utcDay = (d: string) => new Date(`${d}T00:00:00Z`)
-const fmt = (d: string, o: Intl.DateTimeFormatOptions) => utcDay(d).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o })
+const weekday = (d: string) => WEEKDAYS[utcDay(d).getUTCDay()]
 
 export const addDays = (d: string, n: number): string => new Date(utcDay(d).getTime() + n * DAY_MS).toISOString().slice(0, 10)
 
 // The heading of a day in Upcoming: "30 Tomorrow", "1 Tuesday".
 export function dayHeading(d: string, today: string): { num: string; label: string } {
-  return { num: String(utcDay(d).getUTCDate()), label: d === addDays(today, 1) ? 'Tomorrow' : fmt(d, { weekday: 'long' }) }
+  return { num: String(utcDay(d).getUTCDate()), label: d === addDays(today, 1) ? 'Tomorrow' : weekday(d) }
 }
 
 // "Today", "Tomorrow", a weekday within the next week, else "1 Dec".
 export function shortDate(d: string, today: string): string {
   if (d === today) return 'Today'
   if (d === addDays(today, 1)) return 'Tomorrow'
-  if (d > today && d < addDays(today, 7)) return fmt(d, { weekday: 'short' })
-  return fmt(d, { day: 'numeric', month: 'short' })
+  if (d > today && d < addDays(today, 7)) return weekday(d).slice(0, 3)
+  const day = utcDay(d)
+  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`
 }
 
 // "05:00": the time of an instant in IST.

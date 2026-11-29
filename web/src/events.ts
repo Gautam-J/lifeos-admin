@@ -2,32 +2,64 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
 // liveRefresh refetches the open screens when the database changes (the
-// server's SSE stream, "change" events, RESYNC included) and when the app
-// comes back to the foreground, since iOS stops background connections.
-// EventSource reconnects by itself. It returns the function that stops it.
+// server's SSE stream, "change" events) and when the app comes back to the
+// foreground, since iOS stops background connections. It is the only
+// refetch on return: queryClient has refetchOnWindowFocus off. It returns
+// the function that stops it.
 export function liveRefresh(queryClient: QueryClient): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  // A burst of changes is one refetch. Search results are not refetched under the user's typing.
-  const onChange = () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'search' }), 300)
+  let source: EventSource | undefined
+  let refetch: ReturnType<typeof setTimeout> | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let backoff = 1000
+  let everything = false
+
+  // Each trigger waits 300 ms, so a burst (a bulk update, a reconnect with a
+  // RESYNC) is one refetch. Search results are refetched only with everything,
+  // not under the user's typing.
+  const schedule = (all: boolean) => {
+    everything ||= all
+    clearTimeout(refetch)
+    refetch = setTimeout(() => {
+      queryClient.invalidateQueries(everything ? undefined : { predicate: (q) => q.queryKey[0] !== 'search' })
+      everything = false
+    }, 300)
   }
-  // Changes made while the stream was down were never sent.
-  let opened = false
-  const onOpen = () => {
-    if (opened) queryClient.invalidateQueries()
-    opened = true
+
+  // Keeps exactly one source.
+  const connect = () => {
+    clearTimeout(retry)
+    let quiet = !source // the first open of the first source is the initial load
+    source?.close()
+    const s = (source = new EventSource('/api/events'))
+    s.addEventListener('change', () => schedule(false))
+    s.addEventListener('open', () => {
+      backoff = 1000
+      if (!quiet) schedule(true) // changes made while the stream was down were never sent
+      quiet = false
+    })
+    s.addEventListener('error', () => {
+      // After a network drop the browser retries by itself; after an HTTP
+      // error (a 502 during a restart, an Access redirect) it gives up.
+      if (s !== source || s.readyState !== EventSource.CLOSED) return
+      retry = setTimeout(connect, backoff)
+      backoff = Math.min(backoff * 2, 30_000)
+    })
   }
+
   const onVisible = () => {
-    if (document.visibilityState === 'visible') queryClient.invalidateQueries()
+    if (document.visibilityState !== 'visible' || !source) return
+    if (source.readyState === EventSource.CLOSED) connect() // its open refetches
+    else if (source.readyState === EventSource.OPEN) schedule(true)
+    // CONNECTING: its open refetches
   }
-  const source = new EventSource('/api/events')
-  source.addEventListener('change', onChange)
-  source.addEventListener('open', onOpen)
+
+  connect()
   document.addEventListener('visibilitychange', onVisible)
   return () => {
-    clearTimeout(timer)
-    source.close()
+    clearTimeout(refetch)
+    clearTimeout(retry)
+    source?.close()
+    source = undefined
     document.removeEventListener('visibilitychange', onVisible)
   }
 }

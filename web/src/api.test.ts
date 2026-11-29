@@ -27,6 +27,11 @@ describe('api', () => {
     await expect(getList('today')).rejects.toMatchObject({ status: 0 })
   })
 
+  it('throws ApiError when a 200 is not JSON (an Access login page)', async () => {
+    vi.stubGlobal('fetch', answer(200, '<!doctype html><title>Sign in</title>', 'text/html'))
+    await expect(getList('today')).rejects.toEqual(new ApiError(200, 'the answer is not JSON'))
+  })
+
   it('reads no body from 204', async () => {
     vi.stubGlobal('fetch', answer(204, ''))
     expect(await deleteChecklistItem(3)).toBeUndefined()

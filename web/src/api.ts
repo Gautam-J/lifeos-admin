@@ -33,7 +33,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     const data = await res.json().catch(() => null) // Access answers in plain text
     throw new ApiError(res.status, data?.error ?? (res.statusText || `HTTP ${res.status}`))
   }
-  return res.status === 204 ? (undefined as T) : res.json()
+  if (res.status === 204) return undefined as T
+  try {
+    return await res.json()
+  } catch {
+    throw new ApiError(res.status, 'the answer is not JSON') // e.g. a login page after a redirect
+  }
 }
 
 const q = encodeURIComponent

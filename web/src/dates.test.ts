@@ -16,6 +16,8 @@ describe('dates', () => {
   it('dayHeading', () => {
     expect(dayHeading('2026-11-30', '2026-11-29')).toEqual({ num: '30', label: 'Tomorrow' })
     expect(dayHeading('2026-12-01', '2026-11-29')).toEqual({ num: '1', label: 'Tuesday' })
+    expect(dayHeading('2026-12-06', '2026-11-29')).toEqual({ num: '6', label: 'Sunday' })
+    expect(dayHeading('2026-09-05', '2026-09-01')).toEqual({ num: '5', label: 'Saturday' })
   })
 
   it('shortDate', () => {
@@ -25,6 +27,9 @@ describe('dates', () => {
     expect(shortDate('2026-12-05', '2026-11-29')).toBe('Sat')
     expect(shortDate('2026-12-06', '2026-11-29')).toBe('6 Dec')
     expect(shortDate('2026-11-28', '2026-11-29')).toBe('28 Nov') // past, e.g. an overdue deadline
+    expect(shortDate('2026-09-06', '2026-11-29')).toBe('6 Sep') // not en-GB's "Sept"
+    expect(shortDate('2026-12-01', '2026-11-20')).toBe('1 Dec')
+    expect(shortDate('2027-12-31', '2026-11-29')).toBe('31 Dec')
   })
 
   it('timeOfDay is the time in IST', () => {
