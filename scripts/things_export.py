@@ -9,10 +9,12 @@ itself is read-only, and SQLite may need to write next to the file.
 import csv
 import sqlite3
 import sys
+from pathlib import Path
 
 
 def main(path):
-    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # as_uri() escapes # and ?, so they cannot cut the mode off the URI.
+    db = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     rows = db.execute('select uuid, start, "index" from TMTask where type = 0 order by uuid')
     out = csv.writer(sys.stdout, lineterminator="\n")
     out.writerow(["uuid", "start", "index"])
