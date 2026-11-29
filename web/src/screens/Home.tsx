@@ -1,0 +1,112 @@
+import { useQuery } from '@tanstack/react-query'
+import { Box, ChevronDown, Circle, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router'
+import type { ListName, Project } from '../api'
+import { AddButton } from '../components/AddButton'
+import { LIST_TITLES, ListIcon } from '../components/ListIcon'
+import { sidebarQuery } from '../queries'
+
+const GROUPS: ListName[][] = [['inbox'], ['today', 'upcoming', 'anytime', 'someday'], ['logbook', 'trash']]
+const GRAY = '#6e7178'
+// A row: 44 px touch target, icons 28 px from the screen edge, as in Things; the iOS body size, 17 px.
+const row = 'flex h-11 items-center rounded-lg px-[10px] text-[17px] active:bg-white/10 aria-[current=page]:bg-white/10'
+
+function ProjectRow({ p }: { p: Project }) {
+  return (
+    <NavLink to={`/project/${p.id}`} className={`${row} gap-2.5`}>
+      <Circle size={23} color={GRAY} strokeWidth={2} className="shrink-0" />
+      <span className="truncate">{p.name}</span>
+    </NavLink>
+  )
+}
+
+export default function Home() {
+  const { data } = useQuery(sidebarQuery())
+  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
+  const navigate = useNavigate()
+  const toggle = (id: number) =>
+    setCollapsed((s) => {
+      const next = new Set(s)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  return (
+    <div className="pt-[calc(env(safe-area-inset-top)+16px)] pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)] pb-[calc(env(safe-area-inset-bottom)+88px)] select-none">
+      <Link
+        to="/search"
+        className="flex h-[39px] items-center justify-center gap-1.5 rounded-full bg-[#1f2228] text-[17px] text-[#8b8f97] active:bg-[#2a2e35]"
+      >
+        <Search size={19} strokeWidth={2.2} />
+        Quick Find
+      </Link>
+
+      <nav aria-label="Lists" className="mt-4 space-y-[11px]">
+        {GROUPS.map((group) => (
+          <ul key={group[0]}>
+            {group.map((name) => (
+              <li key={name}>
+                <NavLink to={`/${name}`} className={`${row} gap-1.5`}>
+                  <ListIcon name={name} />
+                  <span className="flex-1 font-semibold">{LIST_TITLES[name]}</span>
+                  {name === 'today' && !!data?.today && <span className="text-[#8b8f97]">{data.today}</span>}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </nav>
+
+      {data && data.projects.length > 0 && (
+        <ul aria-label="Projects" className="mt-4 border-t border-[#26282d] pt-4">
+          {data.projects.map((p) => (
+            <li key={p.id}>
+              <ProjectRow p={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data?.areas.map((a) => {
+        const open = !collapsed.has(a.id)
+        return (
+          <section key={a.id} aria-label={a.name} className="mt-4 border-t border-[#26282d] pt-4">
+            <div className="flex items-center">
+              <NavLink to={`/area/${a.id}`} className={`${row} min-w-0 flex-1 gap-2`}>
+                <Box size={23} color={GRAY} strokeWidth={1.75} className="shrink-0" />
+                {a.emoji && <span>{a.emoji}</span>}
+                <span className="truncate font-semibold">{a.name}</span>
+              </NavLink>
+              {a.projects.length > 0 ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`Projects of ${a.name}`}
+                  onClick={() => toggle(a.id)}
+                  className="grid size-11 shrink-0 place-items-center rounded-lg active:bg-white/10"
+                >
+                  <ChevronDown size={20} color={GRAY} className={`transition-transform ${open ? '' : '-rotate-90'}`} />
+                </button>
+              ) : (
+                <ChevronDown size={20} color={GRAY} aria-hidden="true" className="mx-3 shrink-0" />
+              )}
+            </div>
+            {open && a.projects.length > 0 && (
+              <ul>
+                {a.projects.map((p) => (
+                  <li key={p.id}>
+                    <ProjectRow p={p} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      })}
+
+      {/* shortcut: opens the Inbox; Task 13 opens the new to-do card there. */}
+      <AddButton onClick={() => navigate('/inbox')} className="min-[900px]:hidden" />
+    </div>
+  )
+}

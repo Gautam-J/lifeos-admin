@@ -1,0 +1,34 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, ApiError, deleteChecklistItem, getList } from './api'
+
+const answer = (status: number, body: string, type = 'application/json') =>
+  vi.fn().mockResolvedValue(new Response(status === 204 ? null : body, { status, headers: { 'Content-Type': type } }))
+
+describe('api', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends JSON and unwraps the answer', async () => {
+    const fetch = answer(200, '{"todo":{"id":7}}')
+    vi.stubGlobal('fetch', fetch)
+    expect(await act(7, { type: 'complete' })).toEqual({ id: 7 })
+    expect(fetch).toHaveBeenCalledWith('/api/todos/7/actions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"type":"complete"}',
+    })
+  })
+
+  it('throws ApiError with the server message, the status text, or status 0 offline', async () => {
+    vi.stubGlobal('fetch', answer(400, '{"error":"invalid title"}'))
+    await expect(getList('today')).rejects.toEqual(new ApiError(400, 'invalid title'))
+    vi.stubGlobal('fetch', answer(403, 'no valid token', 'text/plain'))
+    await expect(getList('today')).rejects.toMatchObject({ status: 403 })
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(getList('today')).rejects.toMatchObject({ status: 0 })
+  })
+
+  it('reads no body from 204', async () => {
+    vi.stubGlobal('fetch', answer(204, ''))
+    expect(await deleteChecklistItem(3)).toBeUndefined()
+  })
+})

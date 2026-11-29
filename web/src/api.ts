@@ -1,0 +1,55 @@
+import type { Action, Target, Todo } from './types'
+
+// The shapes of internal/web/api.go.
+export type Project = { id: number; name: string; area_id: number | null; status: string }
+export type Area = { id: number; name: string; emoji: string; projects: Project[] }
+export type Sidebar = { areas: Area[]; projects: Project[]; today: number; inbox: number }
+export type ProjectPage = { project: Project; todos: Todo[] }
+export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
+export type ChecklistItem = { id: number; todo_id: number; title: string; done: boolean; sort_order: number }
+export type ListName = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash'
+
+// status 0: the request did not reach the server.
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'network error')
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null) // Access answers in plain text
+    throw new ApiError(res.status, data?.error ?? (res.statusText || `HTTP ${res.status}`))
+  }
+  return res.status === 204 ? (undefined as T) : res.json()
+}
+
+const q = encodeURIComponent
+
+export const getSidebar = () => call<Sidebar>('GET', '/api/sidebar')
+export const getList = async (name: ListName, offset = 0) =>
+  (await call<{ todos: Todo[] }>('GET', `/api/lists/${name}${offset ? `?offset=${offset}` : ''}`)).todos
+export const getArea = (id: number) => call<AreaPage>('GET', `/api/areas/${id}`)
+export const getProject = (id: number) => call<ProjectPage>('GET', `/api/projects/${id}`)
+export const getTodo = (id: number) => call<{ todo: Todo; checklist: ChecklistItem[] }>('GET', `/api/todos/${id}`)
+export const search = async (text: string) => (await call<{ todos: Todo[] }>('GET', `/api/search?q=${q(text)}`)).todos
+export const createTodo = async (title: string, notes: string, target: Target) =>
+  (await call<{ todo: Todo }>('POST', '/api/todos', { title, notes, target })).todo
+export const act = async (id: number, action: Action) => (await call<{ todo: Todo }>('POST', `/api/todos/${id}/actions`, action)).todo
+export const addChecklistItem = async (todoId: number, title: string) =>
+  (await call<{ item: ChecklistItem }>('POST', `/api/todos/${todoId}/checklist`, { title })).item
+export const setChecklistItem = async (id: number, patch: { title?: string; done?: boolean }) =>
+  (await call<{ item: ChecklistItem }>('PATCH', `/api/checklist/${id}`, patch)).item
+export const deleteChecklistItem = (id: number) => call<void>('DELETE', `/api/checklist/${id}`)
