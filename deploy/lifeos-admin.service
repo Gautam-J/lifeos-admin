@@ -1,0 +1,49 @@
+[Unit]
+Description=lifeos-admin (Things-style to-do app on Supabase)
+# Wants, not Requires: a restart of Docker must not stop the service for
+# good. The service connects to Postgres again by itself.
+Wants=docker.service network-online.target
+After=docker.service network-online.target
+# Postgres starts slowly after a boot: thirty starts, one each ten
+# seconds, then the unit fails and ntfy gets a message.
+StartLimitIntervalSec=600
+StartLimitBurst=30
+OnFailure=notify@%n.service
+
+[Service]
+# This is the one process that the internet reaches, so it does not run as
+# gautam: DynamicUser gives it a user that exists only while it runs and
+# that owns no file. It cannot read the data of the monitoring
+# (it belongs to gautam), and it does not see the processes of gautam.
+# The binary is a copy that make install puts in /usr/local/bin; the
+# service never sees the repository.
+DynamicUser=yes
+# systemd reads KEY=value lines; it does not run the file as a shell does.
+# PID 1 reads the file as root, before the service drops its privileges, so
+# the dynamic user needs no right on it. The service needs
+# LIFEOS_DATABASE_URL, CF_ACCESS_TEAM and LIFEOS_AUD, and from Task 10 on
+# LIFEOS_NTFY_TOKEN. LIFEOS_NTFY_URL, LIFEOS_NTFY_TOPIC and
+# LIFEOS_PUBLIC_URL have defaults. Each other key of deploy/.env is in
+# UnsetEnvironment.
+EnvironmentFile=/home/gautam/lifeos-admin/deploy/.env
+UnsetEnvironment=LIFEOS_DB_PASSWORD LIFEOS_MIGRATE_DATABASE_URL TEST_PG_PASSWORD NTFY_PASSWORD
+ExecStart=/usr/local/bin/lifeos-admin serve
+Restart=on-failure
+RestartSec=10
+# The service writes no file: the to-dos are in Postgres. It sees no home
+# folder (deploy/.env, SSH keys, the tunnel certificate), no Docker socket
+# and no data of the monitoring. DynamicUser already makes the
+# file system read-only (ProtectSystem=strict), gives a private /tmp and
+# sets NoNewPrivileges; the lines are here to say so.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectHome=tmpfs
+InaccessiblePaths=/run/docker.sock /var/lib/pi-monitoring
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
