@@ -71,3 +71,53 @@ func TestMigrateDirection(t *testing.T) {
 		}
 	}
 }
+
+func TestRefuseLive(t *testing.T) {
+	for _, tc := range []struct {
+		name, url string
+		live      bool
+		refused   bool
+	}{
+		{"live port", "postgres://u:pw@127.0.0.1:5432/postgres", false, true},
+		{"default port is 5432", "postgres://u:pw@127.0.0.1/postgres", false, true},
+		{"key/value form", "host=127.0.0.1 port=5432 user=u dbname=postgres", false, true},
+		{"second host on 5432", "postgres://u:pw@127.0.0.1:5499,127.0.0.1:5432/postgres", false, true},
+		{"live, allowed", "postgres://u:pw@127.0.0.1:5432/postgres", true, false},
+		{"dry-run port", "postgres://u:pw@127.0.0.1:5499/postgres", false, false},
+		{"test port", "postgres://u:pw@127.0.0.1:5433/postgres", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := refuseLive(tc.url, tc.live)
+			if (err != nil) != tc.refused {
+				t.Fatalf("refuseLive error = %v, want refused = %v", err, tc.refused)
+			}
+			if err != nil && strings.Contains(err.Error(), "pw") {
+				t.Errorf("error %q shows the password", err)
+			}
+		})
+	}
+	if err := refuseLive("not a url ://", false); err == nil {
+		t.Error("an unparsable URL is not refused")
+	}
+}
+
+func TestTakeLive(t *testing.T) {
+	getenv := func(v string) func(string) string { return func(string) string { return v } }
+	for _, tc := range []struct {
+		args []string
+		env  string
+		rest []string
+		live bool
+	}{
+		{[]string{"down"}, "", []string{"down"}, false},
+		{[]string{"--live"}, "", []string{}, true},
+		{[]string{"x.csv", "--live"}, "", []string{"x.csv"}, true},
+		{nil, "1", []string{}, true},
+		{nil, "yes", []string{}, false},
+	} {
+		rest, live := takeLive(tc.args, getenv(tc.env))
+		if !slices.Equal(rest, tc.rest) || live != tc.live {
+			t.Errorf("takeLive(%q, env %q) = %q, %v; want %q, %v", tc.args, tc.env, rest, live, tc.rest, tc.live)
+		}
+	}
+}

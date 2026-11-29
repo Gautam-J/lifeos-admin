@@ -12,10 +12,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
@@ -58,6 +60,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  serve          serve the app on "+listenAddr)
 	fmt.Fprintln(os.Stderr, "  migrate        apply the migrations to LIFEOS_MIGRATE_DATABASE_URL")
 	fmt.Fprintln(os.Stderr, "  migrate down   revert the newest migration")
+	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live server on port 5432")
+	fmt.Fprintln(os.Stderr, "                 unless given --live or LIFEOS_I_MEAN_LIVE=1)")
 }
 
 // requireEnv returns the values of the named variables, in order. It fails
@@ -171,13 +175,46 @@ func migrateDirection(args []string) (down bool, err error) {
 	return false, fmt.Errorf("unexpected arguments %q; use \"migrate\" or \"migrate down\"", args)
 }
 
+// livePort is the port of the live database server. A dry run uses another.
+const livePort = 5432
+
+// takeLive removes the flag --live from args. It reports whether the flag was
+// there or LIFEOS_I_MEAN_LIVE is 1.
+func takeLive(args []string, getenv func(string) string) (rest []string, live bool) {
+	rest = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--live" })
+	return rest, len(rest) < len(args) || getenv("LIFEOS_I_MEAN_LIVE") == "1"
+}
+
+// refuseLive fails when databaseURL points at the live server (port 5432,
+// also when the URL leaves the port out) and live is false. It does not put
+// the URL in the error, because the URL holds a password.
+func refuseLive(databaseURL string, live bool) error {
+	cfg, err := pgconn.ParseConfig(databaseURL)
+	if err != nil {
+		return errors.New("cannot read LIFEOS_MIGRATE_DATABASE_URL")
+	}
+	if live {
+		return nil
+	}
+	for _, c := range append([]*pgconn.FallbackConfig{{Port: cfg.Port}}, cfg.Fallbacks...) {
+		if c.Port == livePort {
+			return fmt.Errorf("LIFEOS_MIGRATE_DATABASE_URL points at port %d, the live database; pass --live or set LIFEOS_I_MEAN_LIVE=1 to run it there", livePort)
+		}
+	}
+	return nil
+}
+
 func migrate(args []string) error {
+	args, live := takeLive(args, os.Getenv)
 	down, err := migrateDirection(args)
 	if err != nil {
 		return err
 	}
 	env, err := requireEnv(os.Getenv, "LIFEOS_MIGRATE_DATABASE_URL")
 	if err != nil {
+		return err
+	}
+	if err := refuseLive(env[0], live); err != nil {
 		return err
 	}
 	db, err := sql.Open("pgx", env[0])
