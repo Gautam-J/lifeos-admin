@@ -130,6 +130,24 @@ function before(v: number): Version | undefined {
 }
 
 const holdsTodos = { predicate: (q: { queryKey: QueryKey }) => ['list', 'area', 'project', 'todo', 'search'].includes(q.queryKey[0] as string) }
+
+// The to-do as last written to the cache (by an action or a refetch): a
+// second action sent from the same handler, with the same render-time
+// to-do, starts from the first one's result. A row only kept on its screen
+// starts from the kept copy.
+function latest(qc: QueryClient, keep: Keep | null, todo: Todo): Todo {
+  let found = keep?.kept.get(todo.id)?.todo ?? todo
+  let at = -1
+  for (const q of qc.getQueryCache().findAll(holdsTodos)) {
+    if (q.state.data === undefined || q.state.dataUpdatedAt <= at) continue
+    swap(q.queryKey, q.state.data, todo.id, (t) => { // a lookup: f returns t, so nothing changes
+      found = t
+      at = q.state.dataUpdatedAt
+      return t
+    })
+  }
+  return found
+}
 const STATUS_ACTIONS = ['complete', 'cancel', 'reopen']
 type Vars = { todo: Todo; action: Action }
 type Wrote = { cache: { key: QueryKey; v: number }[]; kept?: number }
@@ -139,7 +157,7 @@ export const actOptions = (qc: QueryClient, keep: Keep | null) => ({
   mutationFn: ({ todo, action }: Vars) => act(todo.id, action),
   onMutate: async ({ todo, action }: Vars): Promise<Wrote> => {
     await qc.cancelQueries(holdsTodos)
-    const next = applyAction(todo, action, new Date())
+    const next = applyAction(latest(qc, keep, todo), action, new Date())
     const wrote: Wrote = { cache: [] }
     for (const [key, data] of qc.getQueriesData(holdsTodos)) {
       if (data === undefined) continue

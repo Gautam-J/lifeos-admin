@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, ApiError } from './api'
 import { showToast } from './components/Toast'
 import { hideUndo, showUndo } from './components/UndoBar'
-import type { Todo } from './types'
+import type { Action, Todo } from './types'
 import { actOptions, newKeep, refetchWhenIdle, withKept, type Keep } from './useAct'
 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), act: vi.fn() }))
@@ -142,6 +142,21 @@ describe('useAct', () => {
     expect([status(['list', 'today'], 1), status(['list', 'today'], 2)]).toEqual(['open', 'done'])
     b.resolve(todo(2, { status: 'done' }))
     await tickB
+  })
+
+  it('starts each action from the latest cached copy, so a second action in one handler keeps the first', async () => {
+    const t = todo(1)
+    qc.setQueryData(['list', 'today'], [t])
+    const [a, b] = [pending(), pending()]
+    const send = (action: Action) => new MutationObserver(qc, actOptions(qc, null)).mutate({ todo: t, action }).catch(() => {})
+    const title = send({ type: 'title', value: 'New title' })
+    const notes = send({ type: 'notes', value: 'New notes' }) // same render-time t, as a handler sends it
+    await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(2))
+    const row = qc.getQueryData<Todo[]>(['list', 'today'])![0]
+    expect([row.title, row.notes]).toEqual(['New title', 'New notes'])
+    a.resolve({ ...t, title: 'New title' })
+    b.resolve({ ...t, title: 'New title', notes: 'New notes' })
+    await Promise.all([title, notes])
   })
 
   it('refetches only when the last pending action settles', async () => {
