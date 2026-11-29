@@ -19,10 +19,11 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
       <button
         type="button"
         role="checkbox"
-        aria-checked={closed}
-        aria-label={todo.title}
+        aria-checked={todo.status === 'canceled' ? 'mixed' : closed}
+        aria-label={todo.status === 'canceled' ? `${todo.title}, canceled` : todo.title}
         onClick={() => act(todo, { type: closed ? 'reopen' : 'complete' })}
-        className="-ml-[7px] grid h-11 w-9 shrink-0 place-items-center"
+        // 44 × 44 to tap; it reaches 4 px under the title so the box and the title stay where Things has them.
+        className="relative z-10 -mr-1 -ml-[11px] grid size-11 shrink-0 place-items-center"
       >
         <span
           className={`grid size-4 place-items-center rounded-[4px] border-[1.5px] ${todo.status === 'done' ? 'border-[#4a80ec] bg-[#4a80ec]' : 'border-[#5d6067]'}`}
@@ -34,17 +35,32 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
       <button type="button" onClick={onOpen} className={`min-w-0 flex-1 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}>
         <span className="flex items-center gap-1 text-[17px] leading-[22px]">
           <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
-          <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]" aria-hidden="true">
-            {todo.remind_at && <Bell size={12} fill="currentColor" />}
-            {todo.notes && <File size={12} />}
-            {todo.checklist_total > 0 && <List size={13} />}
+          <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
+            {todo.remind_at && (
+              <>
+                <Bell size={12} fill="currentColor" />
+                <span className="sr-only">, reminder</span>
+              </>
+            )}
+            {todo.notes && (
+              <>
+                <File size={12} />
+                <span className="sr-only">, notes</span>
+              </>
+            )}
+            {todo.checklist_total > 0 && (
+              <>
+                <List size={13} />
+                <span className="sr-only">, checklist</span>
+              </>
+            )}
           </span>
           {todo.due_on && (
             <span
               className={`flex shrink-0 items-center gap-0.5 text-[13px] ${todo.due_on <= today && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}
             >
-              <Flag size={12} aria-hidden="true" />
-              <span className="sr-only">Deadline</span>
+              <Flag size={12} />
+              <span className="sr-only">, deadline </span>
               {shortDate(todo.due_on, today)}
             </span>
           )}
@@ -56,7 +72,12 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
         )}
       </button>
       {todo.trashed && (
-        <button type="button" onClick={() => act(todo, { type: 'restore' })} className="-mr-3 h-11 shrink-0 px-3 text-[15px] text-[#6d9bf5]">
+        <button
+          type="button"
+          aria-label={`Restore ${todo.title}`}
+          onClick={() => act(todo, { type: 'restore' })}
+          className="-mr-3 h-11 shrink-0 px-3 text-[15px] text-[#6d9bf5]"
+        >
           Restore
         </button>
       )}
