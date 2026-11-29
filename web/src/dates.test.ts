@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Todo } from './types'
-import { addDays, dayHeading, gridDays, shortDate, timeOfDay, todayIST, whenText } from './dates'
+import { addDays, dayHeading, gridDays, listOf, shortDate, timeOfDay, todayIST, whenText } from './dates'
 
 describe('dates', () => {
   it('todayIST is the date in Asia/Kolkata', () => {
@@ -57,4 +57,17 @@ describe('dates', () => {
     expect(whenText(t({ list: 'someday' }), '2026-11-29')).toBe('Someday')
   })
 
+  it('listOf names the list that shows a to-do', () => {
+    const t = (extra: Partial<Todo>) => ({ list: 'anytime', status: 'open', trashed: false, start_on: null, due_on: null, ...extra }) as Todo
+    const today = '2026-11-29'
+    expect(listOf(t({ trashed: true, status: 'done' }), today)).toBe('trash')
+    expect(listOf(t({ status: 'canceled' }), today)).toBe('logbook')
+    expect(listOf(t({ list: 'inbox', due_on: today }), today)).toBe('today')
+    expect(listOf(t({ start_on: '2026-11-01' }), today)).toBe('today')
+    expect(listOf(t({ list: 'inbox' }), today)).toBe('inbox')
+    expect(listOf(t({ list: 'someday' }), today)).toBe('someday')
+    expect(listOf(t({ start_on: '2026-11-30' }), today)).toBe('upcoming')
+    expect(listOf(t({ due_on: '2026-12-30' }), today)).toBe('upcoming')
+    expect(listOf(t({}), today)).toBe('anytime')
+  })
 })

@@ -3,7 +3,6 @@ import { useSyncExternalStore, type ComponentType } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import type { ListName } from './api'
 import { LIST_TITLES } from './components/ListIcon'
-import { Screen } from './components/Screen'
 import { Toast } from './components/Toast'
 import { UndoBar } from './components/UndoBar'
 import { useLiveRefresh } from './events'
@@ -11,6 +10,8 @@ import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
 import ProjectScreen from './screens/ProjectScreen'
+import Search from './screens/Search'
+import TodoLink from './screens/TodoLink'
 import Upcoming from './screens/Upcoming'
 
 const LISTS = Object.keys(LIST_TITLES) as ListName[]
@@ -58,9 +59,8 @@ export default function App() {
           ))}
           <Route path="area/:id" element={<ById screen={AreaScreen} />} />
           <Route path="project/:id" element={<ById screen={ProjectScreen} />} />
-          {/* shortcut: empty screens until Task 13 builds Quick Find and the to-do link */}
-          <Route path="search" element={<Screen title="Quick Find" />} />
-          <Route path="t/:id" element={<Screen title="To-Do" />} />
+          <Route path="search" element={<Search />} />
+          <Route path="t/:id" element={<ById screen={TodoLink} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

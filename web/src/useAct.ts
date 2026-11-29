@@ -86,6 +86,7 @@ function swapIn(todos: Todo[], id: number, f: (t: Todo) => Todo): Todo[] {
 function swap(key: QueryKey, data: unknown, id: number, f: (t: Todo) => Todo): unknown {
   switch (key[0]) {
     case 'list':
+    case 'search':
       return swapIn(data as Todo[], id, f)
     case 'project': {
       const p = data as ProjectPage
@@ -128,7 +129,7 @@ function before(v: number): Version | undefined {
   return t
 }
 
-const holdsTodos = { predicate: (q: { queryKey: QueryKey }) => ['list', 'area', 'project', 'todo'].includes(q.queryKey[0] as string) }
+const holdsTodos = { predicate: (q: { queryKey: QueryKey }) => ['list', 'area', 'project', 'todo', 'search'].includes(q.queryKey[0] as string) }
 const STATUS_ACTIONS = ['complete', 'cancel', 'reopen']
 type Vars = { todo: Todo; action: Action }
 type Wrote = { cache: { key: QueryKey; v: number }[]; kept?: number }

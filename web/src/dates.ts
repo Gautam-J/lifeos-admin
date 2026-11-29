@@ -1,3 +1,4 @@
+import type { ListName } from './api'
 import type { Todo } from './types'
 
 // Dates are "YYYY-MM-DD" strings, read as UTC midnight so a weekday never
@@ -47,3 +48,11 @@ export function whenText(t: Todo, today: string): string | null {
   return t.start_on <= today ? 'Today' : shortDate(t.start_on, today)
 }
 
+// The list that shows a to-do (the Lists rules of the spec); a to-do in both Today and Inbox is named Today.
+export function listOf(t: Todo, today: string): ListName {
+  if (t.trashed) return 'trash'
+  if (t.status !== 'open') return 'logbook'
+  if ((t.start_on && t.start_on <= today) || (t.due_on && t.due_on <= today)) return 'today'
+  if (t.list !== 'anytime') return t.list
+  return t.start_on || t.due_on ? 'upcoming' : 'anytime'
+}
