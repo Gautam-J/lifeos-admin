@@ -74,17 +74,11 @@ export function Calendar({ selected, onPick }: { selected: string | null; onPick
 export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
   const today = todayIST(new Date())
   const [wheel, setWheel] = useState(false)
+  if (!open && wheel) setWheel(false) // however the sheet closed (a pick, ✕, Esc, outside), it reopens without the wheel
   const when = whenText(todo, today)
   const time = todo.remind_at && timeOfDay(todo.remind_at)
   return (
-    <Sheet
-      title="When?"
-      open={open}
-      onClose={() => {
-        setWheel(false)
-        onClose()
-      }}
-    >
+    <Sheet title="When?" open={open} onClose={onClose}>
       <div className="overflow-y-auto px-5">
         <SheetRow icon={<ListIcon name="today" size={24} />} label="Today" checked={when === 'Today'} onClick={() => onPick({ type: 'when', kind: 'today' })} />
         <div className="mt-3">
