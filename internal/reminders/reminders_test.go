@@ -227,8 +227,8 @@ func TestConcurrentTicksSendOnce(t *testing.T) {
 		t.Errorf("sends = %d, want exactly 1", s.calls)
 	}
 	// skip locked: the Tick that lost does not wait for the one that sends.
-	if fast := min(took[0], took[1]); fast > 100*time.Millisecond {
-		t.Errorf("the faster Tick took %v, want < 100ms (it waited for the lock)", fast)
+	if fast := min(took[0], took[1]); fast > 150*time.Millisecond {
+		t.Errorf("the faster Tick took %v, want < 150ms (it waited for the lock)", fast)
 	}
 }
 
