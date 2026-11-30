@@ -350,6 +350,34 @@ func TestTickRecordsSentRowsWhenTransactionFails(t *testing.T) {
 	}
 }
 
+// A reminder time the user sets after the failed tick is not wiped.
+func TestRecordSentKeepsNewerRemindAt(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	first := seed(t, admin, "first", now.Add(-2*time.Minute), "")
+	later := now.Add(time.Hour)
+	s := &fakeSender{}
+	s.after = func() {
+		if _, err := admin.Exec(context.Background(), `select pg_terminate_backend(pid) from pg_stat_activity
+			where datname = current_database() and state like 'idle in transaction%' and pid <> pg_backend_pid()`); err != nil {
+			t.Error(err)
+		}
+		time.Sleep(100 * time.Millisecond)
+		if _, err := admin.Exec(context.Background(), `update todos set remind_at = $1 where id = $2`, later, first); err != nil {
+			t.Error(err)
+		}
+	}
+
+	if _, _, err := reminders.Tick(context.Background(), app, s, now); err == nil {
+		t.Fatal("Tick returned no error although its transaction was killed")
+	}
+	if at := remindAt(t, admin, first); at == nil || !at.Equal(later) {
+		t.Errorf("remind_at = %v, want %v (set by the user after the tick)", at, later)
+	}
+	if at := notified(t, admin, first); at != nil {
+		t.Errorf("notified_at = %v, want null", at)
+	}
+}
+
 func TestRunTicksUntilCancelled(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	id := seed(t, admin, "Run", now.Add(-time.Minute), "")

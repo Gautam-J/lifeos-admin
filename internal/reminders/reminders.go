@@ -118,10 +118,11 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 
 // recordSent is the last try to keep reminders that ntfy took from being sent
 // again, after their transaction failed. It runs outside that transaction.
+// A remind_at the user set since (later than now) is left alone.
 func recordSent(base context.Context, pool *pgxpool.Pool, ids []int64, now time.Time) {
 	ctx, cancel := context.WithTimeout(base, cleanupTimeout)
 	defer cancel()
-	tag, err := pool.Exec(ctx, `update todos set notified_at = $1, remind_at = null where id = any($2) and notified_at is null`, now, ids)
+	tag, err := pool.Exec(ctx, `update todos set notified_at = $1, remind_at = null where id = any($2) and notified_at is null and remind_at <= $1`, now, ids)
 	if err != nil {
 		slog.Error("reminders: could not record sent reminders; they may be sent again", "ids", ids, "err", err)
 		return
