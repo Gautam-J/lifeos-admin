@@ -449,7 +449,7 @@ func TestRepeatingListsEveryTemplate(t *testing.T) {
 	if want := []int64{bins.ID, paused.ID}; !slices.Equal(ids(got), want) {
 		t.Fatalf("repeating = %v, want %v", ids(got), want)
 	}
-	if b := got[0]; b.Repeat == nil || *b.StartOn != "2026-12-06" || b.RemindAt == nil {
+	if b := got[0]; b.Repeat == nil || b.Repeat.NextOn != "2026-12-06" || b.StartOn != nil {
 		t.Errorf("active = %+v", b)
 	}
 	if p := got[1]; p.Repeat == nil || !p.Repeat.Paused || p.StartOn != nil {
