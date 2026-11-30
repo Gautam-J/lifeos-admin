@@ -31,15 +31,16 @@ import (
 
 // seed is made-up data, relative to today in IST, so each list has rows. Area names carry
 // their emoji, as on the live database, which also fills the emoji column. Errands has two
-// projects, so Home can drag one above the other.
+// projects, so Home can drag one above the other. Positions in name order, as 00005 gives
+// the live rows: a new area or project goes after them.
 const seed = `
 with d as (select (now() at time zone 'Asia/Kolkata')::date as today),
-a as (insert into areas (name, emoji) values ('🛒 Errands', '🛒'), ('💼 Work', '💼') returning id, name),
-p as (insert into projects (name, area_id, status) values
-	('Garden', (select id from a where name = '🛒 Errands'), 'active'),
-	('Compost', (select id from a where name = '🛒 Errands'), 'active'),
-	('Launch site', (select id from a where name = '💼 Work'), 'active'),
-	('Learn Spanish', null, 'active') returning id, name)
+a as (insert into areas (name, emoji, sort_order) values ('🛒 Errands', '🛒', 1), ('💼 Work', '💼', 2) returning id, name),
+p as (insert into projects (name, area_id, status, sort_order) values
+	('Garden', (select id from a where name = '🛒 Errands'), 'active', 2),
+	('Compost', (select id from a where name = '🛒 Errands'), 'active', 1),
+	('Launch site', (select id from a where name = '💼 Work'), 'active', 1),
+	('Learn Spanish', null, 'active', 1) returning id, name)
 insert into todos (title, notes, list, status, area_id, project_id, start_on, remind_at, done_at)
 select v.title, v.notes, v.list, v.status, (select id from a where name = v.area), (select id from p where name = v.project),
 	d.today + v.days, (d.today + v.days + v.remind) at time zone 'Asia/Kolkata', v.done_at

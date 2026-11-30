@@ -8,17 +8,20 @@ import { Drawer } from 'vaul'
 // outside), its title names it, and Esc, ✕ or a tap outside closes it. No
 // drag closes it, so the lists and the time wheel inside scroll freely.
 // onEscape may preventDefault to keep the sheet open (the When sheet closes its time wheel first).
+// onOpenAutoFocus may preventDefault to focus a field instead of the first button.
 export function Sheet({
   title,
   open,
   onClose,
   onEscape,
+  onOpenAutoFocus,
   children,
 }: {
   title: string
   open: boolean
   onClose(): void
   onEscape?(e: KeyboardEvent): void
+  onOpenAutoFocus?(e: Event): void
   children: ReactNode
 }) {
   return (
@@ -28,6 +31,7 @@ export function Sheet({
         <Drawer.Content
           aria-describedby={undefined}
           onEscapeKeyDown={onEscape}
+          onOpenAutoFocus={onOpenAutoFocus}
           // Slide in from below the screen, not from just below the card; no
           // ::after (vaul's cover for a drag past the bottom edge of a full-width sheet).
           style={{ '--initial-transform': '100vh' } as CSSProperties}

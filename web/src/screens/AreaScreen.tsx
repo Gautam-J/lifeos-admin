@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Box, Circle } from 'lucide-react'
 import { Link } from 'react-router'
 import { BulkBar } from '../components/BulkBar'
+import { usePlaceMenu } from '../components/PlaceMenu'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { areaQuery } from '../queries'
@@ -17,12 +18,13 @@ export default function AreaScreen({ id }: { id: number }) {
   const sel = useSelection()
   const inProjects = new Set(data?.projects.map((p) => p.project.id))
   const reorder = { kind: 'todos' as const, key: areaQuery(id).queryKey }
+  const place = usePlaceMenu(id, { kind: 'area', name: data?.area.name })
   return (
     <Screen
-      title={data?.area.name ?? ''}
+      title={place.title}
       icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
       target={{ kind: 'area', id }}
-      menu={[{ label: 'Select', onClick: sel.start }]}
+      menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}
     >
       <KeepProvider value={keep}>
@@ -47,6 +49,7 @@ export default function AreaScreen({ id }: { id: number }) {
         ))}
         <BulkBar />
       </KeepProvider>
+      {place.sheets}
     </Screen>
   )
 }

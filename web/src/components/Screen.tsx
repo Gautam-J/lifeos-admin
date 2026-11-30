@@ -20,7 +20,7 @@ export function Screen({
   selection,
   children,
 }: {
-  title: string
+  title: ReactNode
   icon?: ReactNode
   target?: Target
   menu?: MenuItem[]
@@ -54,7 +54,7 @@ export function Screen({
       {/* tabIndex: the UndoBar hands the focus here when its button goes away */}
       <h1 tabIndex={-1} className="mt-6 flex min-w-0 items-center gap-2.5 text-[28px] font-bold outline-none min-[900px]:mt-10">
         {icon}
-        <span className="truncate">{title}</span>
+        {typeof title === 'string' ? <span className="truncate">{title}</span> : title}
       </h1>
       {adding && <NewTodoCard target={target} onDone={() => setAdding(false)} />}
       <SelectionProvider value={selection ?? null}>{children}</SelectionProvider>

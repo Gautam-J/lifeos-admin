@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Circle } from 'lucide-react'
 import { BulkBar } from '../components/BulkBar'
+import { usePlaceMenu } from '../components/PlaceMenu'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { projectQuery } from '../queries'
@@ -11,12 +12,14 @@ export default function ProjectScreen({ id }: { id: number }) {
   const { data } = useQuery(projectQuery(id))
   const [rows, keep] = useKeep(data?.todos)
   const sel = useSelection()
+  const open = rows?.filter((t) => t.status === 'open').length ?? 0
+  const place = usePlaceMenu(id, { kind: 'project', name: data?.project.name, areaId: data?.project.area_id, open })
   return (
     <Screen
-      title={data?.project.name ?? ''}
+      title={place.title}
       icon={<Circle size={26} color="#6e7178" strokeWidth={2} className="shrink-0" />}
       target={{ kind: 'project', id }}
-      menu={[{ label: 'Select', onClick: sel.start }]}
+      menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}
     >
       <div className="mt-5">
@@ -25,6 +28,7 @@ export default function ProjectScreen({ id }: { id: number }) {
           <BulkBar />
         </KeepProvider>
       </div>
+      {place.sheets}
     </Screen>
   )
 }

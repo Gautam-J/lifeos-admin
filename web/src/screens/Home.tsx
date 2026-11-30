@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Box, ChevronDown, Circle, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import type { ListName, Project } from '../api'
 import { askBadge, canAskBadge } from '../badge'
 import { AddButton } from '../components/AddButton'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
+import { NewMenu } from '../components/NewMenu'
 import { SortableList } from '../components/Sortable'
 import { primeKeyboard } from '../keyboard'
 import { sidebarQuery } from '../queries'
@@ -31,7 +32,7 @@ function ProjectRow({ p }: { p: Project }) {
 export default function Home() {
   const { data } = useQuery(sidebarQuery())
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
-  const navigate = useNavigate()
+  const [adding, setAdding] = useState(false)
   const [askable, setAskable] = useState(canAskBadge)
   const reorderAreas = useReorder('areas', sidebarQuery().queryKey)
   const reorderProjects = useReorder('projects', sidebarQuery().queryKey)
@@ -135,14 +136,9 @@ export default function Home() {
         }}
       </SortableList>
 
-      {/* + on Home adds to the Inbox, as in Things: it opens the Inbox with the new to-do card */}
-      <AddButton
-        onClick={() => {
-          primeKeyboard()
-          navigate('/inbox', { state: { add: true } })
-        }}
-        className="min-[900px]:hidden"
-      />
+      {/* + on Home opens New To-Do, New Project, New Area (decision 11) */}
+      <AddButton label="New" onClick={() => setAdding(true)} className="min-[900px]:hidden" />
+      <NewMenu open={adding} onClose={() => setAdding(false)} />
     </div>
   )
 }
