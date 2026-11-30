@@ -108,10 +108,21 @@ func dayAt(d string, hhmm *string) *time.Time {
 	return &u
 }
 
+// copied is the log line of a copy, written once its transaction commits.
+type copied []any
+
+func logCopies(cs ...copied) {
+	for _, c := range cs {
+		if c != nil {
+			slog.Info("repeats: copy", c...)
+		}
+	}
+}
+
 // copyOn makes the copy of template r for day d, on top of its list, and
 // moves next_on to the occurrence after d. The copy's reminder is sent by
 // the reminder loop, like any to-do's.
-func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int) error {
+func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int) (copied, error) {
 	var id int64
 	err := tx.QueryRow(ctx, `insert into public.todos (title, notes, list, status, area_id, project_id, start_on, remind_at, repeat_of, source)
 		select t.title, t.notes, 'anytime', 'open', t.area_id, t.project_id, $2::text::date,
@@ -119,18 +130,17 @@ func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int)
 		from public.todos t where t.id = $1
 		returning id`, r.TodoID, d, r.RemindTime).Scan(&id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `insert into public.checklist_items (todo_id, title, sort_order)
 		select $2, title, sort_order from public.checklist_items where todo_id = $1`, r.TodoID, id); err != nil {
-		return err
+		return nil, err
 	}
 	next := repeats.First(r.rule(), r.AnchorOn, dayAfter(d))
 	if _, err := tx.Exec(ctx, `update public.recurrences set next_on = $2::text::date where todo_id = $1`, r.TodoID, next); err != nil {
-		return err
+		return nil, err
 	}
-	slog.Info("repeats: copy", "template", r.TodoID, "copy", id, "date", d, "skipped", skipped, "next", next)
-	return nil
+	return copied{"template", r.TodoID, "copy", id, "date", d, "skipped", skipped, "next", next}, nil
 }
 
 // latestDue is the latest date of r from next_on to today, and how many
@@ -147,13 +157,14 @@ func latestDue(r recurrence, today string) (d string, skipped int) {
 }
 
 // copyDue makes the one copy of an active template that is due by today:
-// on the latest due date, the older ones skipped.
-func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (made bool, skipped int, err error) {
+// on the latest due date, the older ones skipped. c is nil when none is due.
+func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (c copied, skipped int, err error) {
 	if r.Paused || r.NextOn > today {
-		return false, 0, nil
+		return nil, 0, nil
 	}
 	d, skipped := latestDue(r, today)
-	return true, skipped, copyOn(ctx, tx, r, d, skipped)
+	c, err = copyOn(ctx, tx, r, d, skipped)
+	return c, skipped, err
 }
 
 // MakeCopies makes the copies that are due, one per template, in one
@@ -174,16 +185,21 @@ func (s *Service) MakeCopies(ctx context.Context) (made, skipped int, err error)
 	if err != nil {
 		return 0, 0, err
 	}
+	var done []copied
 	for _, r := range due {
-		ok, n, err := copyDue(ctx, tx, r, today)
+		c, n, err := copyDue(ctx, tx, r, today)
 		if err != nil {
 			return 0, 0, err
 		}
-		if ok {
-			made, skipped = made+1, skipped+n
+		if c != nil {
+			done, skipped = append(done, c), skipped+n
 		}
 	}
-	return made, skipped, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return 0, 0, err
+	}
+	logCopies(done...)
+	return len(done), skipped, nil
 }
 
 // RunCopies calls MakeCopies at once and then every interval, until ctx ends.
@@ -262,12 +278,14 @@ func (s *Service) SetRepeat(ctx context.Context, id int64, in RepeatInput) (Todo
 	if err != nil {
 		return Todo{}, err
 	}
-	if _, _, err := copyDue(ctx, tx, rs[0], Today(s.now())); err != nil {
+	c, _, err := copyDue(ctx, tx, rs[0], Today(s.now()))
+	if err != nil {
 		return Todo{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Todo{}, err
 	}
+	logCopies(c)
 	return withRepeat(ctx, s.pool, id)
 }
 
@@ -294,6 +312,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 		return Todo{}, ErrNotFound
 	}
 	r, today := rs[0], Today(s.now())
+	var c copied
 	switch typ {
 	case "pause":
 		_, err = tx.Exec(ctx, `update public.recurrences set paused = true where todo_id = $1`, id)
@@ -303,7 +322,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 		}
 		r.Paused = false
 		if _, err = tx.Exec(ctx, `update public.recurrences set paused = false, next_on = $2::text::date where todo_id = $1`, id, r.NextOn); err == nil {
-			_, _, err = copyDue(ctx, tx, r, today)
+			c, _, err = copyDue(ctx, tx, r, today)
 		}
 	case "stop":
 		_, err = tx.Exec(ctx, `update public.todos set trashed = true where id = $1`, id)
@@ -312,7 +331,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 		if d <= today { // due: the copy the loop would make, so next_on passes today and the loop makes no second one
 			d, skipped = latestDue(r, today)
 		}
-		err = copyOn(ctx, tx, r, d, skipped)
+		c, err = copyOn(ctx, tx, r, d, skipped)
 	}
 	if err != nil {
 		return Todo{}, err
@@ -320,6 +339,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 	if err := tx.Commit(ctx); err != nil {
 		return Todo{}, err
 	}
+	logCopies(c)
 	return withRepeat(ctx, s.pool, id)
 }
 

@@ -1,9 +1,14 @@
 package todos
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"log/slog"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -439,5 +444,32 @@ func TestNextCopyWhenDue(t *testing.T) {
 	cs := copiesOf(t, pool, tpl.ID)
 	if len(cs) != 1 || *cs[0].StartOn != "2026-11-30" {
 		t.Errorf("copies %+v, want one dated today", cs)
+	}
+}
+
+// A pass that fails rolls back every copy it made, so it logs none of them.
+func TestCopyLoggedOnlyAfterCommit(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	ctx := context.Background()
+	makeTemplate(t, s, "ok", daily, "2026-12-01", nil) // copied first: the pass goes by todo_id
+	makeTemplate(t, s, "boom", daily, "2026-12-01", nil)
+	for _, q := range []string{
+		`create function boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$`,
+		`create trigger boom before insert on todos for each row when (new.title = 'boom') execute function boom()`,
+		`update recurrences set next_on = '2026-11-30'`,
+	} {
+		if _, err := admin.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	defer func(l *slog.Logger) { slog.SetDefault(l); log.SetOutput(os.Stderr); log.SetFlags(log.LstdFlags) }(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	if _, _, err := s.MakeCopies(ctx); err == nil {
+		t.Fatal("the pass did not fail")
+	}
+	if strings.Contains(buf.String(), "repeats: copy") {
+		t.Errorf("a rolled-back copy was logged:\n%s", buf.String())
 	}
 }
