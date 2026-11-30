@@ -39,6 +39,7 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 | Needs to do X / "todo: X" (maybe by a date) | `todos`: one row, status `open`, with its `list` (R3) | none: todos never go in the journal |
 | "Remind me to X at <time> on <date>", or a todo with a day and a time ("call him tomorrow 6pm") | `todos`: one row with `start_on` = that day, `remind_at` = that time, `list` `anytime`. No `due_on` (R3 steps 3 and 9) | none |
 | "Remind me to X" or "todo: X" with a day and no time ("call him tomorrow") | `todos`: one row with `start_on` = that day, `list` `anytime`. No `due_on`, no `remind_at` (R3 step 3) | none |
+| A repeating to-do ("what repeats?", "every Monday") | read only: `v_repeats`. Never write a rule: to change a repeat, tell him "use the app's ↻" | none |
 | Finished a task that is an **open todo** | `todos`: that row becomes `done`, `done_at` (R3) | Log line |
 | Did anything else (work, a fix, a review, wrote X, a chat, a feeling) | none: never a new `done` todo | Log line only |
 | Rode to / visited a place | `places`: status `visited`, `ride_on`, `km_one_way` (first visit only; a re-visit changes no row) | Log line, linked to the place's Wiki page if one exists |
@@ -95,21 +96,22 @@ Every table also has: `id` (bigint, identity), `created_at`, `updated_at` (autom
 | Table | Columns that matter | Values and notes |
 |---|---|---|
 | `media` | kind, title, creators[], genres[], language, status, rating, my_rating, started_on, finished_on, format, priority, url, one_liner, outline_url | kind: `book` `movie` `series` `game` `article` `podcast` `video` `tweet`. status: `wishlist` `in_progress` `done` `dropped`. `my_rating` out of 5. `outline_url` = its Library page |
-| `todos` | title, notes, status, list, start_on, due_on, remind_at, done_at, area_id → `areas`, project_id → `projects`, heading, tags[], trashed | status: `open` `done` `canceled` (default `open`). `list`: `inbox` (default) `anytime` `someday`. **One link:** `project_id` or `area_id`, never both (a to-do in a project gets its area through `projects.area_id`). `start_on` is the When date (the day he plans to do it); `due_on` is a deadline. `remind_at` is a timestamp with `+05:30`; the LifeOS app sends the reminder, you only set it. Leave `trashed` false. Also `sort_order`, `notified_at`, `repeat_rule` (set by the app): never write them. There is no `checklist` column |
+| `todos` | title, notes, status, list, start_on, due_on, remind_at, done_at, area_id → `areas`, project_id → `projects`, heading, tags[], trashed | status: `open` `done` `canceled` (default `open`). `list`: `inbox` (default) `anytime` `someday`. **One link:** `project_id` or `area_id`, never both (a to-do in a project gets its area through `projects.area_id`). `start_on` is the When date (the day he plans to do it); `due_on` is a deadline. `remind_at` is a timestamp with `+05:30`; the LifeOS app sends the reminder, you only set it. Leave `trashed` false. New to-dos need no `sort_order`: the database puts them on top. Also `sort_order`, `today_order`, `notified_at`, `repeat_rule`, `repeat_of` (set by the app or the database): never write them. There is no `checklist` column |
 | `checklist_items` | todo_id → `todos`, title, done, done_at, sort_order | The checklist of a to-do, one row per item. `sort_order` is required (1, 2, 3 …). This table has no `source` or `attrs` |
-| `areas` | name, emoji | 17 life areas (names start with an emoji, e.g. `🏍️ Bike`, `💪 Health`, `🟣 BFHL`). Match by the words, not the emoji |
-| `projects` | name, area_id, status, notes, started_on, completed_on, outline_url | status: `active` `done` `canceled` `someday` |
+| `areas` | name, emoji, trashed | 17 life areas (names start with an emoji, e.g. `🏍️ Bike`, `💪 Health`, `🟣 BFHL`). Match by the words, not the emoji. A deleted area is `trashed`, not gone: filter `not trashed` when you list areas. Also `sort_order` (set by the app): never write it |
+| `projects` | name, area_id, status, notes, started_on, completed_on, outline_url, trashed | status: `active` `done` `canceled` `someday`. A deleted project is `trashed`, not gone: filter `not trashed` when you list projects. Also `sort_order` (set by the app): never write it |
 | `habits` | name (unique), active | e.g. `cold shower`, `gym`, `Workout`, `Meditate`, `Wake Up Early`, `Read Book`, `Chess`. An inactive habit can still be logged |
 | `habit_logs` | habit_id → `habits`, logged_on, status | status: `done` (default) or `skipped`. **One row per habit per day** (unique). `logged_on` defaults to today, IST |
 | `places` | name, kind, status, ride_on, km_one_way, rating, tags[], description, on_the_way[], lat, lon, maps_url, outline_url | status: `wishlist` `planned` `visited`. One row per place, with the first visit's date. The Grafana rides map needs lat and lon |
 | `bookmarks` | url, title, excerpt, note, folder, tags[], status, saved_at | status: `unread` `read` `archived`. One row per URL |
 | `quotes` | kind, text, author, source_title, media_id → `media`, song, language, tags[], location | kind: `quote` `lyric` `highlight` |
 | `people` | name, aliases[], kind, notes, outline_url | Authors, creators and work contacts. Do not add companions from the journal |
+| `recurrences` | (the rule of a repeating to-do) | Read through `v_repeats` only. Never insert or update it |
 | `courses`, `subscriptions` | (college courses; paid subscriptions) | Write only when asked |
 
 The phone Shortcut inserts into `todos` (title only: so `list` is `inbox`) and `habit_logs` with `source = 'shortcut'`. Treat those rows like any other.
 
-**List views** (schema `public`, same columns as `todos`; "today" is the IST date; repeat templates never show): `v_inbox` (list `inbox`), `v_today` (start or due date today or earlier), `v_upcoming` (start or due date after today), `v_anytime` (list `anytime`, not waiting for a start date), `v_someday` (list `someday`), `v_logbook` (done and canceled, newest first). They hold open, untrashed to-dos, except `v_logbook`. A to-do's area is `coalesce(t.area_id, p.area_id)` with `left join projects p on p.id = t.project_id`.
+**List views** (schema `public`, same columns as `todos`; "today" is the IST date; repeat templates never show): `v_inbox` (list `inbox`), `v_today` (start or due date today or earlier), `v_upcoming` (start or due date after today), `v_anytime` (list `anytime`, not waiting for a start date), `v_someday` (list `someday`), `v_logbook` (done and canceled, newest first). They hold open, untrashed to-dos, except `v_logbook`. `v_repeats` is not a to-do list: one row per repeating to-do (id, title, area_id, project_id, unit, every, weekdays, month_day, nth, month, next_on, remind_time, paused), untrashed ones only. Each copy it makes is an ordinary to-do (`repeat_of` = the repeating to-do's id). Answer "what repeats?" from `v_repeats`; never insert or update `recurrences`, and never set `repeat_rule`. To change, pause or stop a repeat, say "use the app's ↻". A to-do's area is `coalesce(t.area_id, p.area_id)` with `left join projects p on p.id = t.project_id`.
 
 ## Outline: the wiki
 
@@ -174,8 +176,8 @@ on conflict (habit_id, logged_on) do nothing;
 9. **Reminder:** a time is a reminder, with or without the word "remind". "remind me to X at 9am on 1 Jan" or "call him tomorrow 6pm" → title = the action ("Pay rent"), `remind_at` = that IST time (`'2027-01-01 09:00+05:30'`), `start_on` = that IST date, `list` = `'anytime'`, `due_on` NULL (unless he says "by", "before", "due" or "deadline"). "Remind me to call the bank tomorrow at 6pm" on 2026-11-30 → `start_on` `2026-12-01`, `remind_at` `2026-12-01 18:00+05:30`.
 10. **Checklist:** only when he lists items as a checklist or sub-steps to tick. Insert the todo, then one `checklist_items` row per item (`todo_id`, `title`, `sort_order` 1, 2, 3 …). Never put a checklist in `todos`.
 ```sql
-select id, name, area_id from projects where status = 'active';
-select id, name from areas;
+select id, name, area_id from projects where status = 'active' and not trashed;
+select id, name from areas where not trashed;
 select id, title from todos where status = 'open' and not trashed and (title ilike '%lint%' or notes ilike '%lint%');
 -- In a project: project_id only, area_id NULL. list 'anytime' (it has a project).
 insert into todos (title, notes, due_on, project_id, area_id, list, source)
@@ -259,6 +261,7 @@ select h.name, count(*) from habit_logs l join habits h on h.id = l.habit_id
 select title, due_on from todos where status = 'open' and not trashed and due_on <= current_date + 7 order by due_on;
 select id, title, start_on, due_on, remind_at from v_today;                                              -- what's on today (v_inbox, v_upcoming, v_anytime, v_someday alike)
 select id, title, done_at from v_logbook limit 20;                                                       -- what I finished lately
+select id, title, unit, every, next_on, paused from v_repeats order by next_on;                          -- what repeats
 select name, ride_on, km_one_way from places where status = 'visited' order by ride_on desc nulls last limit 5;
 ```
 For "what did I do on …": find the day page as in R6 step 1, then `fetch` it. For "when did I …": `list_documents` with a search query.
@@ -293,6 +296,9 @@ For "what did I do on …": find the day page as in R6 step 1, then `fetch` it. 
 | Setting both `project_id` and `area_id` | Project → `project_id` only. No project → `area_id` only |
 | A todo with no `list`, or a dated one left in `inbox` | `anytime` when it has a date, area or project; `inbox` when none; `someday` for "later" |
 | "Remind me at 9am", or "call him tomorrow 6pm", with only `due_on` or the time in `notes` | `remind_at` (IST, `+05:30`) and `start_on` that day. `due_on` only for "by", "before", "due", "deadline" |
+| Writing `recurrences` or `repeat_rule` to make or change a repeat | Read `v_repeats`; say "use the app's ↻" |
+| Setting `sort_order` on a new to-do | Leave it out: the database puts it on top |
+| Listing areas or projects without `not trashed` | Add `and not trashed` |
 | A `checklist` column on `todos` | It is gone: rows in `checklist_items` |
 
 ## Worked example
