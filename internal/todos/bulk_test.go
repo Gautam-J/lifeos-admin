@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,6 +147,30 @@ func TestBulkRefusesTitleAndNotes(t *testing.T) {
 	for _, td := range got {
 		if td.Title == v || td.Notes == v {
 			t.Errorf("%d changed: %+v", td.ID, td)
+		}
+	}
+}
+
+// The second row fails after the first was written: the first goes back too.
+func TestBulkMidBatchFailureChangesNothing(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	ctx := context.Background()
+	in := three(t, s)
+	for _, sql := range []string{
+		`create function public.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$`,
+		`create trigger boom before update on public.todos for each row when (new.id = ` + itoa(in[1]) + `) execute function public.boom()`,
+	} {
+		if _, err := admin.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Bulk(ctx, in, Action{Type: "complete"}); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("err = %v, want boom", err)
+	}
+	for _, id := range in {
+		if td, _, _ := s.Get(ctx, id); td.Status != "open" || td.DoneAt != nil {
+			t.Errorf("%d: status %s done_at %v, want open", id, td.Status, td.DoneAt)
 		}
 	}
 }
