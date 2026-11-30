@@ -30,23 +30,11 @@ function apply(t: Todo, a: Action, now: Date): Todo {
     case 'notes':
       if (typeof a.value !== 'string') throw new Error('invalid notes')
       return { ...t, notes: a.value }
-    case 'when':
-      switch (a.kind) {
-        case 'today':
-        case 'date': {
-          let day = a.kind === 'today' ? today(now) : dateArg(a.date)
-          if (t.remind_at && day < today(now)) day = today(now) // a reminder cannot sit on a past day
-          // Ruling R25: the reminder moves with the day, at its time of day in IST.
-          const time = t.remind_at && new Date(Date.parse(t.remind_at) + IST_OFFSET_MS).toISOString().slice(11, 23)
-          return { ...t, start_on: day, list: 'anytime', remind_at: time ? new Date(`${day}T${time}+05:30`).toISOString() : t.remind_at }
-        }
-        case 'someday':
-          return { ...t, list: 'someday', start_on: null, remind_at: null }
-        case 'clear':
-          return { ...t, start_on: null, remind_at: null }
-        default:
-          throw new Error('invalid when kind')
-      }
+    case 'when': {
+      const r = when(t, a, now)
+      // A picked When ends the deadline's pull into Today (the Go twin does the same).
+      return r.due_on && r.due_on <= today(now) ? { ...r, due_handled: r.due_on } : r
+    }
     case 'remind': {
       if (a.time == null) return { ...t, remind_at: null }
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error(`invalid time ${a.time}`)
@@ -90,5 +78,25 @@ function apply(t: Todo, a: Action, now: Date): Todo {
       return { ...t, trashed: false }
     default:
       throw new Error('invalid action type')
+  }
+}
+
+
+function when(t: Todo, a: Extract<Action, { type: 'when' }>, now: Date): Todo {
+  switch (a.kind) {
+    case 'today':
+    case 'date': {
+      let day = a.kind === 'today' ? today(now) : dateArg(a.date)
+      if (t.remind_at && day < today(now)) day = today(now) // a reminder cannot sit on a past day
+      // Ruling R25: the reminder moves with the day, at its time of day in IST.
+      const time = t.remind_at && new Date(Date.parse(t.remind_at) + IST_OFFSET_MS).toISOString().slice(11, 23)
+      return { ...t, start_on: day, list: 'anytime', remind_at: time ? new Date(`${day}T${time}+05:30`).toISOString() : t.remind_at }
+    }
+    case 'someday':
+      return { ...t, list: 'someday', start_on: null, remind_at: null }
+    case 'clear':
+      return { ...t, start_on: null, remind_at: null }
+    default:
+      throw new Error('invalid when kind')
   }
 }

@@ -79,6 +79,19 @@ func TestListToday(t *testing.T) {
 		"start past, someday list", "overdue", "start today", "due today")
 }
 
+// A When picked under a deadline (due_handled = due_on) ends its pull into
+// Today; a new deadline pulls again (migration 00008).
+func TestListTodayDueHandled(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	add(t, admin, "overdue, moved to a later day", map[string]string{"due_on": "'2026-11-20'", "due_handled": "'2026-11-20'", "start_on": "'2026-12-05'"})
+	add(t, admin, "overdue, When cleared", map[string]string{"due_on": "'2026-11-20'", "due_handled": "'2026-11-20'"})
+	add(t, admin, "overdue, moved to today", map[string]string{"due_on": "'2026-11-20'", "due_handled": "'2026-11-20'", "start_on": d, "sort_order": "1"})
+	add(t, admin, "new deadline after a handled one", map[string]string{"due_on": d, "due_handled": "'2026-11-20'", "sort_order": "2"})
+
+	wantTitles(t, titles(t, app, `select title from lifeos_admin.list_today(`+d+`)`),
+		"overdue, moved to today", "new deadline after a handled one")
+}
+
 func TestListUpcoming(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	add(t, admin, "due Dec 10", map[string]string{"due_on": "'2026-12-10'"})

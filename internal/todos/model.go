@@ -15,6 +15,7 @@ type Todo struct {
 	ProjectID      *int64     `json:"project_id"`
 	StartOn        *string    `json:"start_on"`
 	DueOn          *string    `json:"due_on"`
+	DueHandled     *string    `json:"due_handled"` // the due_on a When was picked under (migration 00008)
 	RemindAt       *time.Time `json:"remind_at"`
 	DoneAt         *time.Time `json:"done_at"`
 	Trashed        bool       `json:"trashed"`

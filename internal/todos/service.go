@@ -86,6 +86,7 @@ type todoRow struct {
 	ProjectID      *int64     `db:"project_id"`
 	StartOn        *string    `db:"start_on"`
 	DueOn          *string    `db:"due_on"`
+	DueHandled     *string    `db:"due_handled"`
 	RemindAt       *time.Time `db:"remind_at"`
 	DoneAt         *time.Time `db:"done_at"`
 	Trashed        bool       `db:"trashed"`
@@ -101,7 +102,7 @@ type todoRow struct {
 // from is a table or function with alias t.
 func todoSelect(from string) string {
 	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
-		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order, t.repeat_of,
+		t.start_on::text as start_on, t.due_on::text as due_on, t.due_handled::text as due_handled, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order, t.repeat_of,
 		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at
 		from ` + from + ` t `
 }
@@ -175,6 +176,8 @@ func (s *Service) List(ctx context.Context, name string, offset int) ([]Todo, er
 		from, args = "lifeos_admin.list_today($1::text::date)", []any{today}
 	case "upcoming":
 		return s.upcoming(ctx, today)
+	case "repeating":
+		return s.repeating(ctx)
 	case "anytime":
 		from, args = "lifeos_admin.list_anytime($1::text::date)", []any{today}
 	case "someday":
@@ -369,7 +372,7 @@ func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now ti
 	}
 	err = s.q.WithTx(tx).UpdateTodo(ctx, store.UpdateTodoParams{
 		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
-		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn,
+		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn, DueHandled: t2.DueHandled,
 		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed, TodayOrder: t2.TodayOrder,
 	})
 	if err != nil {

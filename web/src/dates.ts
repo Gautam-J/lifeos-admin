@@ -90,6 +90,7 @@ export function gridDays(today: string, page: number): string[] {
 
 // The When chip of a to-do card: "Today" (also when overdue), "Tomorrow", "Tue", "12 Dec", "1 Jan 2036", "Someday" or nothing.
 export function whenText(t: Todo, today: string): string | null {
+  if (dueToday(t, today)) return 'Today'
   if (t.list === 'someday') return 'Someday'
   if (!t.start_on) return null
   if (t.start_on <= today) return 'Today'
@@ -100,7 +101,13 @@ export function whenText(t: Todo, today: string): string | null {
 export function listOf(t: Todo, today: string): ListName {
   if (t.trashed) return 'trash'
   if (t.status !== 'open') return 'logbook'
-  if ((t.start_on && t.start_on <= today) || (t.due_on && t.due_on <= today)) return 'today'
+  if ((t.start_on && t.start_on <= today) || dueToday(t, today)) return 'today'
   if (t.list !== 'anytime') return t.list
-  return t.start_on || t.due_on ? 'upcoming' : 'anytime'
+  return t.start_on || (t.due_on && t.due_on > today) ? 'upcoming' : 'anytime'
+}
+
+// A deadline on or before today puts the to-do in Today until a When is picked
+// under that deadline (due_handled, migration 00008's list_today).
+export function dueToday(t: Todo, today: string): boolean {
+  return !!t.due_on && t.due_on <= today && t.due_handled !== t.due_on
 }

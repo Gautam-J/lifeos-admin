@@ -9,6 +9,7 @@ export type Todo = {
   project_id: number | null
   start_on: string | null
   due_on: string | null
+  due_handled?: string | null // the due_on a When was picked under
   remind_at: string | null
   done_at: string | null
   trashed: boolean

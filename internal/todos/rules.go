@@ -94,6 +94,10 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		default:
 			return t, invalid("when kind %q", a.Kind)
 		}
+		if t.DueOn != nil && *t.DueOn <= Today(now) { // a picked When ends the deadline's pull into Today
+			d := *t.DueOn
+			t.DueHandled = &d
+		}
 	case "remind":
 		if a.Time == nil {
 			t.RemindAt = nil

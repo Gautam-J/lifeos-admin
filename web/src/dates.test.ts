@@ -104,6 +104,11 @@ describe('dates', () => {
     expect(whenText(t({ start_on: '2036-01-01' }), '2026-11-29')).toBe('1 Jan 2036') // another year
     expect(whenText(t({ start_on: '2027-01-02' }), '2026-12-31')).toBe('Sat') // within the week: still the weekday
     expect(whenText(t({ list: 'someday' }), '2026-11-29')).toBe('Someday')
+    // A deadline on or before today shows as When = Today until a When is picked under it.
+    expect(whenText(t({ due_on: '2026-11-28' }), '2026-11-29')).toBe('Today')
+    expect(whenText(t({ due_on: '2026-11-28', start_on: '2026-12-12' }), '2026-11-29')).toBe('Today')
+    expect(whenText(t({ due_on: '2026-11-28', due_handled: '2026-11-28', start_on: '2026-12-12' }), '2026-11-29')).toBe('12 Dec')
+    expect(whenText(t({ due_on: '2026-11-28', due_handled: '2026-11-28' }), '2026-11-29')).toBeNull()
   })
 
   it('listOf names the list that shows a to-do', () => {
@@ -118,5 +123,9 @@ describe('dates', () => {
     expect(listOf(t({ start_on: '2026-11-30' }), today)).toBe('upcoming')
     expect(listOf(t({ due_on: '2026-12-30' }), today)).toBe('upcoming')
     expect(listOf(t({}), today)).toBe('anytime')
+    // A When picked under the deadline ends its pull into Today.
+    expect(listOf(t({ due_on: '2026-11-20', due_handled: '2026-11-20', start_on: '2026-12-05' }), today)).toBe('upcoming')
+    expect(listOf(t({ due_on: '2026-11-20', due_handled: '2026-11-20' }), today)).toBe('anytime')
+    expect(listOf(t({ due_on: today, due_handled: '2026-11-20' }), today)).toBe('today') // a new deadline pulls again
   })
 })
