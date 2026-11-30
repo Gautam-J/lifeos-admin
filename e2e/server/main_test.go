@@ -29,13 +29,14 @@ import (
 	webui "github.com/Gautam-J/lifeos-admin/web"
 )
 
-// seed is made-up data, relative to today in IST, so each list has rows.
+// seed is made-up data, relative to today in IST, so each list has rows. Area names carry
+// their emoji, as on the live database, which also fills the emoji column.
 const seed = `
 with d as (select (now() at time zone 'Asia/Kolkata')::date as today),
-a as (insert into areas (name, emoji) values ('Errands', '🛒'), ('Work', '💼') returning id, name),
+a as (insert into areas (name, emoji) values ('🛒 Errands', '🛒'), ('💼 Work', '💼') returning id, name),
 p as (insert into projects (name, area_id, status) values
-	('Garden', (select id from a where name = 'Errands'), 'active'),
-	('Launch site', (select id from a where name = 'Work'), 'active'),
+	('Garden', (select id from a where name = '🛒 Errands'), 'active'),
+	('Launch site', (select id from a where name = '💼 Work'), 'active'),
 	('Learn Spanish', null, 'active') returning id, name)
 insert into todos (title, notes, list, status, area_id, project_id, start_on, remind_at, done_at)
 select v.title, v.notes, v.list, v.status, (select id from a where name = v.area), (select id from p where name = v.project),
@@ -43,13 +44,13 @@ select v.title, v.notes, v.list, v.status, (select id from a where name = v.area
 from d, (values
 	('Call the plumber', null, 'inbox', 'open', null, null, null::int, null::interval, null::timestamptz),
 	('Buy stamps', null, 'inbox', 'open', null, null, null, null, null),
-	('Pay electricity bill', null, 'anytime', 'open', 'Errands', null, 0, interval '18 hours', null),
+	('Pay electricity bill', null, 'anytime', 'open', '🛒 Errands', null, 0, interval '18 hours', null),
 	('Draft the agenda', 'Three points, ten minutes each', 'anytime', 'open', null, 'Launch site', 0, null, null),
 	('Water the plants', null, 'anytime', 'open', null, 'Garden', 1, interval '5 hours', null),
-	('Renew passport', null, 'anytime', 'open', 'Errands', null, 2, null, null),
+	('Renew passport', null, 'anytime', 'open', '🛒 Errands', null, 2, null, null),
 	('Read a chapter', null, 'anytime', 'open', null, 'Learn Spanish', null, null, null),
 	('Learn the guitar', null, 'someday', 'open', null, null, null, null, null),
-	('Book flights', null, 'anytime', 'done', 'Work', null, null, null, now())
+	('Book flights', null, 'anytime', 'done', '💼 Work', null, null, null, now())
 ) as v(title, notes, list, status, area, project, days, remind, done_at)`
 
 // insert is the helper of the browser tests: POST /e2e/insert adds a to-do

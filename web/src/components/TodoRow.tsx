@@ -52,7 +52,7 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
         </span>
         {area && (
           <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">
-            {area.emoji} {area.name}
+            {area.name}
           </span>
         )}
       </button>

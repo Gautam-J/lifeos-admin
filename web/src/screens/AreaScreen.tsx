@@ -15,7 +15,7 @@ export default function AreaScreen({ id }: { id: number }) {
   const inProjects = new Set(data?.projects.map((p) => p.project.id))
   return (
     <Screen
-      title={data ? `${data.area.emoji} ${data.area.name}`.trim() : ''}
+      title={data?.area.name ?? ''}
       icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
       target={{ kind: 'area', id }}
     >

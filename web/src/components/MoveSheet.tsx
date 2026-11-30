@@ -32,7 +32,7 @@ export function MoveSheet({ todo, open, onClose, onPick }: { todo: Todo; open: b
           <div key={a.id} className="mt-2 border-t border-[#565c64] pt-2">
             <SheetRow
               icon={<Box size={24} color="#90c6ac" strokeWidth={1.75} />}
-              label={<span className="font-semibold">{`${a.emoji} ${a.name}`.trim()}</span>}
+              label={<span className="font-semibold">{a.name}</span>}
               checked={todo.area_id === a.id}
               onClick={() => onPick({ type: 'move', to: 'area', id: a.id })}
             />

@@ -77,7 +77,6 @@ export default function Home() {
             <div className="flex items-center">
               <NavLink to={`/area/${a.id}`} className={`${row} min-w-0 flex-1 gap-2`}>
                 <Box size={23} color={GRAY} strokeWidth={1.75} className="shrink-0" />
-                {a.emoji && <span>{a.emoji}</span>}
                 <span className="truncate font-semibold">{a.name}</span>
               </NavLink>
               {a.projects.length > 0 ? (
