@@ -9,6 +9,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
 	"github.com/Gautam-J/lifeos-admin/internal/hook"
@@ -32,22 +34,48 @@ func noAccess(h http.Handler, method, path string) int {
 	return rec.Code
 }
 
-func TestHook(t *testing.T) {
+// hookRouter is the router over a test database, with one reminded to-do
+// ("sent a minute before apiNow") and the link time of its reminder.
+func hookRouter(t *testing.T) (h http.Handler, admin *pgxpool.Pool, id, n int64) {
+	t.Helper()
 	admin, app := testdb.NewAdmin(t)
 	ta := testaccess.New(t)
-	h := web.NewRouter(web.Deps{
+	h = web.NewRouter(web.Deps{
 		Check:   access.NewCheck(ta.Issuer, ta.Audience),
 		Static:  fstest.MapFS{"index.html": {Data: []byte("x")}},
 		Events:  events.NewHub(time.Hour),
 		Todos:   todos.NewService(app, func() time.Time { return apiNow }),
 		HookKey: hookKey,
 	})
-	ctx := context.Background()
 	notified := apiNow.Add(-time.Minute)
-	n := notified.Unix()
-	var id int64
-	if err := admin.QueryRow(ctx, `insert into todos (title, list, start_on, notified_at)
+	if err := admin.QueryRow(context.Background(), `insert into todos (title, list, start_on, notified_at)
 		values ('x', 'anytime', '2026-11-30', $1) returning id`, notified).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return h, admin, id, notified.Unix()
+}
+
+// The hour button end to end: 1 hour after apiNow (00:30 IST on 30 Nov) is 01:30 IST.
+func TestHookHour(t *testing.T) {
+	h, admin, id, n := hookRouter(t)
+	if got := noAccess(h, "POST", hookPath(id, "hour", n)); got != 200 {
+		t.Fatalf("hour tap = %d, want 200", got)
+	}
+	var remind time.Time
+	var start string
+	if err := admin.QueryRow(context.Background(), `select remind_at, start_on::text from todos where id = $1`, id).Scan(&remind, &start); err != nil {
+		t.Fatal(err)
+	}
+	if want := apiNow.Add(time.Hour); !remind.Equal(want) || start != "2026-11-30" {
+		t.Errorf("remind_at = %v, start_on = %s; want %v, 2026-11-30", remind, start, want)
+	}
+}
+
+func TestHook(t *testing.T) {
+	h, admin, id, n := hookRouter(t)
+	ctx := context.Background()
+	var other int64
+	if err := admin.QueryRow(ctx, `insert into todos (title, notified_at) values ('y', $1) returning id`, apiNow.Add(-time.Minute)).Scan(&other); err != nil {
 		t.Fatal(err)
 	}
 	good := hookPath(id, "done", n)
@@ -60,6 +88,7 @@ func TestHook(t *testing.T) {
 		{"no n", "POST", fmt.Sprintf("/hook/r/%d/done?s=%s", id, hook.Sign(hookKey, id, "done", n)), 403},
 		{"no s", "POST", fmt.Sprintf("/hook/r/%d/done?n=%d", id, n), 403},
 		{"n not a number", "POST", fmt.Sprintf("/hook/r/%d/done?n=x&s=%s", id, hook.Sign(hookKey, id, "done", n)), 403},
+		{"signature of another id", "POST", fmt.Sprintf("/hook/r/%d/done?n=%d&s=%s", other, n, hook.Sign(hookKey, id, "done", n)), 403},
 		{"unknown action", "POST", hookPath(id, "snooze", n), 404},
 		{"unknown id", "POST", hookPath(9999, "done", n), 404},
 		{"GET", "GET", good, 405},
