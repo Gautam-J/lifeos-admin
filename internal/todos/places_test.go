@@ -244,3 +244,19 @@ func TestMoveProjectToNoArea(t *testing.T) {
 		t.Errorf("move to unknown area: %v", err)
 	}
 }
+
+func TestCompleteOnlyActiveProject(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	for _, status := range []string{"done", "canceled"} {
+		p := seed(t, pool, `insert into projects (name, status, completed_on) values ('p', $1, '2026-01-02')`, status)
+		if _, err := s.ActProject(ctx, p, PlaceAction{Type: "complete"}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("complete a %s project: %v, want ErrInvalid", status, err)
+		}
+		var got, completed string
+		pool.QueryRow(ctx, `select status, completed_on::text from projects where id = $1`, p).Scan(&got, &completed)
+		if got != status || completed != "2026-01-02" {
+			t.Errorf("%s project became %s, completed_on %s", status, got, completed)
+		}
+	}
+}

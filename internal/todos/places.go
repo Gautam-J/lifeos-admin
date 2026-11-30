@@ -136,7 +136,8 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 		return Project{}, err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := scanProject(tx.QueryRow(ctx, `select `+projectCols+` from public.projects where id = $1 and not trashed for update`, id)); err != nil {
+	cur, err := scanProject(tx.QueryRow(ctx, `select `+projectCols+` from public.projects where id = $1 and not trashed for update`, id))
+	if err != nil {
 		return Project{}, err
 	}
 	var out Project
@@ -149,6 +150,9 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 			sort_order = (select coalesce(max(sort_order), 0) + 1 from public.projects where area_id is not distinct from $2 and id <> $1)
 			where id = $1 returning `+projectCols, id, a.AreaID))
 	case "complete": // templates too: a done project makes no copies
+		if cur.Status != "active" { // a done or canceled project keeps its completed_on
+			return Project{}, invalid("the project is %s", cur.Status)
+		}
 		if _, err = tx.Exec(ctx, `update public.todos set status = 'done', done_at = $2 where project_id = $1 and status = 'open'`, id, s.now().UTC()); err != nil {
 			return Project{}, err
 		}
