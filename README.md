@@ -64,9 +64,11 @@ them. Its audience tag is on the page of the application.
 ## Go-live runbook (Task 17)
 
 Do this in one sitting, after a dry run of the same day passes
-(`scripts/dryrun.sh`), and before the new skill zip of Task 16 is uploaded:
-until then the old skill keeps working, because the trigger clears the area
-when it sends both links. Use a fresh copy of the Things export (the export
+(`scripts/dryrun.sh`), and before the new skill zip of Task 16 is uploaded.
+The old skill does not keep working in the meantime: migration 00003 drops
+`todos.checklist`, so the claude.ai copy of the old skill fails on checklists
+until the new zip is uploaded (the area trigger covers only the both-links
+case, not checklists or `list`). Use a fresh copy of the Things export (the export
 folder is read-only; never write there). Keep `<dir>` and the CSV out of git:
 they hold your to-dos.
 
@@ -96,6 +98,9 @@ To go back (no new writes yet): `migrate down --live` three times, then
 `scripts/checks.sh after --down <dir>` (same subshell as step 2). The table
 `lifeos_admin.backfill_runs` survives `migrate down`, so after a rollback the
 backfill refuses to run: to redo it, run `backfill-things <csv> --again --live`.
+`migrate down` also drops `list`, `sort_order`, `remind_at` and `notified_at`,
+so lists, orders and reminders set since go-live are lost on a rollback; if
+that matters, restore from the backup of step 1 instead.
 
 ## Spike (2026-11-29)
 
