@@ -91,3 +91,15 @@ test('Move… puts a project in another area', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('section[aria-label="💼 Work"]').getByRole('link', { name: p })).toBeVisible()
 })
+
+test.describe('at desktop width', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false })
+
+  test('+ New at the foot of the sidebar creates an area and a project', async ({ page }) => {
+    const area = unique('🏢 Office')
+    const project = unique('Desk')
+    await newPlace(page, 'Area', area)
+    await newPlace(page, 'Project', project, area)
+    await expect(page.locator(`aside section[aria-label="${area}"]`).getByRole('link', { name: project })).toBeVisible()
+  })
+})

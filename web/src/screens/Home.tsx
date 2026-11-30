@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, ChevronDown, Circle, Search } from 'lucide-react'
+import { Box, ChevronDown, Circle, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import type { ListName, Project } from '../api'
@@ -136,8 +136,16 @@ export default function Home() {
         }}
       </SortableList>
 
-      {/* + on Home opens New To-Do, New Project, New Area (decision 11) */}
+      {/* + on Home opens New To-Do, New Project, New Area (decision 11); in the wide sidebar, a row at its foot */}
       <AddButton label="New" onClick={() => setAdding(true)} className="min-[900px]:hidden" />
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className={`${row} mt-4 hidden w-full gap-2.5 border-t border-[#26282d] text-[#8b8f97] min-[900px]:flex`}
+      >
+        <Plus size={23} strokeWidth={1.75} className="shrink-0" />
+        New
+      </button>
       <NewMenu open={adding} onClose={() => setAdding(false)} />
     </div>
   )
