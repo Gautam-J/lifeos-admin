@@ -43,6 +43,12 @@ func TestWhenOrListChangeClearsNotified(t *testing.T) {
 	}
 }
 
+func TestStatusChangeClearsNotified(t *testing.T) {
+	if at := notifiedAfter(t, `status = 'done'`); at != nil {
+		t.Errorf("notified_at = %v, want null", at)
+	}
+}
+
 func TestBackfillClearsSentReminders(t *testing.T) {
 	db := testdb.Baseline(t)
 	ctx := context.Background()
