@@ -33,3 +33,10 @@ export function groupByPlace(rows: Todo[], sb: Sidebar | undefined): PlaceGroup[
   }
   return [...groups.values()].filter((g) => g.todos.length > 0)
 }
+
+// The Complete Project confirm: the server also completes the project's repeat templates, which its page does not list.
+export function completeMessage(open: number, repeating: number): string {
+  const n = (k: number, what: string) => `${k} ${what}${k === 1 ? '' : 's'}`
+  const left = [open && n(open, 'open to-do'), repeating && n(repeating, 'repeating to-do')].filter(Boolean)
+  return `Complete the project${left.length ? ` and its ${left.join(' and ')}` : ''}?`
+}

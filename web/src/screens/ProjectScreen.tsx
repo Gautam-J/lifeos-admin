@@ -13,7 +13,7 @@ export default function ProjectScreen({ id }: { id: number }) {
   const [rows, keep] = useKeep(data?.todos)
   const sel = useSelection()
   const open = rows?.filter((t) => t.status === 'open').length ?? 0
-  const place = usePlaceMenu(id, { kind: 'project', name: data?.project.name, areaId: data?.project.area_id, open })
+  const place = usePlaceMenu(id, { kind: 'project', name: data?.project.name, areaId: data?.project.area_id, open, repeating: data?.repeating ?? 0 })
   return (
     <Screen
       title={place.title}

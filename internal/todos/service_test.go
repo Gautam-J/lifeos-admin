@@ -303,11 +303,13 @@ func TestAreaAndProjectPages(t *testing.T) {
 		len(ap.Projects) != 1 || ap.Projects[0].Project.ID != p || !slices.Equal(ids(ap.Projects[0].Todos), []int64{inProj}) {
 		t.Errorf("area page = %+v", ap)
 	}
+	seed(t, app, `insert into todos (title, list, project_id, repeat_rule) values ('tpl', 'anytime', $1, '{}')`, p)
+	seed(t, app, `insert into todos (title, list, project_id, repeat_rule, trashed) values ('gone', 'anytime', $1, '{}', true)`, p)
 	pp, err := s.Project(ctx, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pp.Project.Name != "Paint" || !slices.Equal(ids(pp.Todos), []int64{inProj}) {
+	if pp.Project.Name != "Paint" || !slices.Equal(ids(pp.Todos), []int64{inProj}) || pp.Repeating != 1 {
 		t.Errorf("project page = %+v", pp)
 	}
 	if _, err := s.Area(ctx, 999); !errors.Is(err, ErrNotFound) {

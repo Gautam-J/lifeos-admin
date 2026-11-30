@@ -44,8 +44,9 @@ type Sidebar struct {
 }
 
 type ProjectTodos struct {
-	Project Project `json:"project"`
-	Todos   []Todo  `json:"todos"`
+	Project   Project `json:"project"`
+	Todos     []Todo  `json:"todos"`
+	Repeating int     `json:"repeating"` // its open repeat templates, which Complete Project completes too (project page only)
 }
 
 type AreaPage struct {
@@ -281,7 +282,13 @@ func (s *Service) Project(ctx context.Context, id int64) (ProjectTodos, error) {
 	} else if err != nil {
 		return ProjectTodos{}, err
 	}
-	return s.projectTodos(ctx, Project(p))
+	pt, err := s.projectTodos(ctx, Project(p))
+	if err != nil {
+		return ProjectTodos{}, err
+	}
+	err = s.pool.QueryRow(ctx, `select count(*)::int from public.todos
+		where project_id = $1 and repeat_rule is not null and status = 'open' and not trashed`, id).Scan(&pt.Repeating)
+	return pt, err
 }
 
 // Get returns any to-do, a repeat template with its Repeat too.

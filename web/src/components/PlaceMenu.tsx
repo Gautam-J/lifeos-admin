@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { actArea, actProject, ApiError, type PlaceAction } from '../api'
 import { primeKeyboard, useFocusOnMount } from '../keyboard'
+import { completeMessage } from '../place'
 import { areaQuery, projectQuery } from '../queries'
 import { refetchWhenIdle } from '../useAct'
 import { ConfirmSheet } from './ConfirmSheet'
@@ -41,7 +42,7 @@ function TitleField({ value, onSave, onDone }: { value: string; onSave(name: str
   )
 }
 
-type Place = { kind: 'area'; name?: string } | { kind: 'project'; name?: string; areaId?: number | null; open: number }
+type Place = { kind: 'area'; name?: string } | { kind: 'project'; name?: string; areaId?: number | null; open: number; repeating: number }
 
 // The header "…" items of an area or a project page (decisions 12-13), the
 // title (a field while renaming) and the sheets they open.
@@ -99,7 +100,6 @@ export function usePlaceMenu(id: number, place: Place): { title: ReactNode; item
           { label: 'Complete Project', onClick: () => setSheet('complete') },
           { label: 'Delete Project', onClick: () => setSheet('trash') },
         ]
-  const open = place.kind === 'project' ? place.open : 0
   const Kind = place.kind === 'area' ? 'Area' : 'Project'
   const sheets = (
     <>
@@ -115,7 +115,7 @@ export function usePlaceMenu(id: number, place: Place): { title: ReactNode; item
         <>
           <ConfirmSheet
             title="Complete Project"
-            message={`Complete the project${open ? ` and its ${open} open to-do${open === 1 ? '' : 's'}` : ''}?`}
+            message={completeMessage(place.open, place.repeating)}
             confirm="Complete"
             open={sheet === 'complete'}
             onClose={() => setSheet(null)}

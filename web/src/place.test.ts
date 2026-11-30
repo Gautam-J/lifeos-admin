@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Project, Sidebar } from './api'
-import { groupByPlace, placeOf } from './place'
+import { completeMessage, groupByPlace, placeOf } from './place'
 import type { Todo } from './types'
 
 const project = (id: number, name: string, area_id: number | null = null, status = 'active'): Project => ({ id, name, area_id, status })
@@ -54,5 +54,14 @@ describe('groupByPlace', () => {
       ['p:99', 'Project'],
       ['p:40', 'Done one'],
     ])
+  })
+})
+
+describe('completeMessage', () => {
+  it('names the open to-dos and the repeating ones, as the server completes both', () => {
+    expect(completeMessage(0, 0)).toBe('Complete the project?')
+    expect(completeMessage(1, 0)).toBe('Complete the project and its 1 open to-do?')
+    expect(completeMessage(3, 1)).toBe('Complete the project and its 3 open to-dos and 1 repeating to-do?')
+    expect(completeMessage(0, 2)).toBe('Complete the project and its 2 repeating to-dos?')
   })
 })
