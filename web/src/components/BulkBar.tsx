@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarDays, CircleCheck, CircleX, Flag, ListChecks, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useScreenSelection } from '../selection'
 import type { Action, Todo } from '../types'
 import { useActMany, useScreenKeep } from '../useAct'
@@ -21,12 +21,19 @@ export function BulkBar() {
   const actMany = useActMany()
   // The rows a sheet acts on, taken when it opens: a When can take them off the list.
   const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline'; todos: Todo[] } | null>(null)
-  if (!sel?.on) return null
   const shown = keep?.shown.filter((t) => t.id > 0) ?? []
-  const chosen = () => shown.filter((t) => sel.ids.has(t.id))
+  // A selected row that left the list (a refetch, a live change) leaves the selection.
+  // keep.shown is set after the screen renders, so this runs after it.
+  useEffect(() => {
+    if (!sel?.on) return
+    const ids = new Set((keep?.shown ?? []).map((t) => t.id))
+    if ([...sel.ids].some((id) => !ids.has(id))) sel.all([...sel.ids].filter((id) => ids.has(id)))
+  })
+  if (!sel?.on) return null
+  const chosen = shown.filter((t) => sel.ids.has(t.id))
   const run = (todos: Todo[], a: Action) => todos.length > 0 && actMany(todos, a)
   const now = (a: Action) => {
-    run(chosen(), a)
+    run(chosen, a)
     sel.stop()
   }
   const close = () => {
@@ -37,13 +44,13 @@ export function BulkBar() {
     run(sheet?.todos ?? [], a)
     if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) close()
   }
-  const open = (kind: 'when' | 'move' | 'deadline') => setSheet({ kind, todos: chosen() })
+  const open = (kind: 'when' | 'move' | 'deadline') => setSheet({ kind, todos: chosen })
   return (
     <>
-      {sel.ids.size > 0 && (
+      {chosen.length > 0 && (
         <div
           role="toolbar"
-          aria-label={`${sel.ids.size} selected`}
+          aria-label={`${chosen.length} selected`}
           className="fixed right-[calc(env(safe-area-inset-right)+16px)] bottom-[calc(env(safe-area-inset-bottom)+14px)] left-[calc(env(safe-area-inset-left)+16px)] z-30 flex h-[60px] items-center justify-between rounded-full bg-[#3a3f4a] px-2 text-white shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[336px]"
         >
           <button type="button" onClick={() => open('when')} className={item}>
