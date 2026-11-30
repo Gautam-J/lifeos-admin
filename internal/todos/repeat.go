@@ -121,14 +121,19 @@ func logCopies(cs ...copied) {
 
 // copyOn makes the copy of template r for day d, on top of its list, and
 // moves next_on to the occurrence after d. The copy's reminder is sent by
-// the reminder loop, like any to-do's.
-func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int) (copied, error) {
+// the reminder loop, like any to-do's, unless its time had passed by now:
+// then it is marked as notified, so it does not ping late.
+func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int, now time.Time) (copied, error) {
+	remind := dayAt(d, r.RemindTime)
+	var notified *time.Time
+	if remind != nil && remind.Before(now) {
+		notified = &now
+	}
 	var id int64
-	err := tx.QueryRow(ctx, `insert into public.todos (title, notes, list, status, area_id, project_id, start_on, remind_at, repeat_of, source)
-		select t.title, t.notes, 'anytime', 'open', t.area_id, t.project_id, $2::text::date,
-			($2::text::date + $3::text::time) at time zone 'Asia/Kolkata', t.id, 'lifeos-admin'
+	err := tx.QueryRow(ctx, `insert into public.todos (title, notes, list, status, area_id, project_id, start_on, remind_at, notified_at, repeat_of, source)
+		select t.title, t.notes, 'anytime', 'open', t.area_id, t.project_id, $2::text::date, $3, $4, t.id, 'lifeos-admin'
 		from public.todos t where t.id = $1
-		returning id`, r.TodoID, d, r.RemindTime).Scan(&id)
+		returning id`, r.TodoID, d, remind, notified).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -158,12 +163,13 @@ func latestDue(r recurrence, today string) (d string, skipped int) {
 
 // copyDue makes the one copy of an active template that is due by today:
 // on the latest due date, the older ones skipped. c is nil when none is due.
-func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (c copied, skipped int, err error) {
+func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, now time.Time) (c copied, skipped int, err error) {
+	today := Today(now)
 	if r.Paused || r.NextOn > today {
 		return nil, 0, nil
 	}
 	d, skipped := latestDue(r, today)
-	c, err = copyOn(ctx, tx, r, d, skipped)
+	c, err = copyOn(ctx, tx, r, d, skipped, now)
 	return c, skipped, err
 }
 
@@ -172,7 +178,8 @@ func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (c copi
 // also moves their next_on: a second pass at the same time, or after a
 // restart, finds nothing left to copy.
 func (s *Service) MakeCopies(ctx context.Context) (made, skipped int, err error) {
-	today := Today(s.now())
+	now := s.now()
+	today := Today(now)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return 0, 0, err
@@ -187,7 +194,7 @@ func (s *Service) MakeCopies(ctx context.Context) (made, skipped int, err error)
 	}
 	var done []copied
 	for _, r := range due {
-		c, n, err := copyDue(ctx, tx, r, today)
+		c, n, err := copyDue(ctx, tx, r, now)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -278,7 +285,7 @@ func (s *Service) SetRepeat(ctx context.Context, id int64, in RepeatInput) (Todo
 	if err != nil {
 		return Todo{}, err
 	}
-	c, _, err := copyDue(ctx, tx, rs[0], Today(s.now()))
+	c, _, err := copyDue(ctx, tx, rs[0], s.now())
 	if err != nil {
 		return Todo{}, err
 	}
@@ -311,7 +318,8 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 	if len(rs) == 0 {
 		return Todo{}, ErrNotFound
 	}
-	r, today := rs[0], Today(s.now())
+	now := s.now()
+	r, today := rs[0], Today(now)
 	var c copied
 	switch typ {
 	case "pause":
@@ -322,7 +330,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 		}
 		r.Paused = false
 		if _, err = tx.Exec(ctx, `update public.recurrences set paused = false, next_on = $2::text::date where todo_id = $1`, id, r.NextOn); err == nil {
-			c, _, err = copyDue(ctx, tx, r, today)
+			c, _, err = copyDue(ctx, tx, r, now)
 		}
 	case "stop":
 		_, err = tx.Exec(ctx, `update public.todos set trashed = true where id = $1`, id)
@@ -331,7 +339,7 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 		if d <= today { // due: the copy the loop would make, so next_on passes today and the loop makes no second one
 			d, skipped = latestDue(r, today)
 		}
-		c, err = copyOn(ctx, tx, r, d, skipped)
+		c, err = copyOn(ctx, tx, r, d, skipped, now)
 	}
 	if err != nil {
 		return Todo{}, err

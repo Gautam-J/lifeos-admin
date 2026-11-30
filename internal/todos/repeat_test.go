@@ -209,6 +209,38 @@ func TestCopyFields(t *testing.T) {
 	}
 }
 
+// A copy made after its reminder time is marked as notified, so it does not
+// ping at once; one made before its reminder time waits for it.
+func TestCopyAfterItsReminderTimeDoesNotPing(t *testing.T) {
+	notified := func(pool *pgxpool.Pool, id int64) *time.Time {
+		var at *time.Time
+		if err := pool.QueryRow(context.Background(), `select notified_at from todos where id = $1`, id).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	evening := time.Date(2026, 11, 30, 14, 30, 0, 0, time.UTC) // 20:00 IST
+	s, pool := newServiceAt(t, evening)
+	tpl := makeTemplate(t, s, "pills", daily, "2026-11-30", ptr("09:00"))
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 {
+		t.Fatalf("%d copies, want 1", len(cs))
+	}
+	if at := notified(pool, cs[0].ID); at == nil || !at.Equal(evening) {
+		t.Errorf("late copy notified_at = %v, want %v", at, evening)
+	}
+
+	s, pool = newService(t) // 00:30 IST
+	tpl = makeTemplate(t, s, "pills", daily, "2026-11-30", ptr("09:00"))
+	cs = copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 {
+		t.Fatalf("%d copies, want 1", len(cs))
+	}
+	if at := notified(pool, cs[0].ID); at != nil {
+		t.Errorf("early copy notified_at = %v, want null", at)
+	}
+}
+
 func TestCopyAtISTMidnight(t *testing.T) {
 	s, pool := newServiceAt(t, time.Date(2026, 11, 30, 18, 31, 0, 0, time.UTC)) // 00:01 on 1 Dec IST
 	tpl := makeTemplate(t, s, "rent", monthlyFirst, "2026-12-01", nil)
