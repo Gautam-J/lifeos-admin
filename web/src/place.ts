@@ -1,11 +1,15 @@
 import type { Sidebar } from './api'
 import type { Todo } from './types'
 
-// The line under a row: its project's name, else its area's, else nothing.
-export function placeOf(t: Todo, sb: Sidebar | undefined): string | null {
+// The line under a row: its project, else its area, else nothing.
+export type Place = { kind: 'area' | 'project'; name: string; icon?: string | null; icon_color?: string | null }
+export function placeOf(t: Todo, sb: Sidebar | undefined): Place | null {
   if (!sb) return null
   const projects = [...sb.areas.flatMap((a) => a.projects), ...sb.projects, ...sb.other_projects]
-  return projects.find((p) => p.id === t.project_id)?.name ?? sb.areas.find((a) => a.id === t.area_id)?.name ?? null
+  const p = projects.find((p) => p.id === t.project_id)
+  if (p) return { kind: 'project', name: p.name, icon: p.icon, icon_color: p.icon_color }
+  const a = sb.areas.find((a) => a.id === t.area_id)
+  return a ? { kind: 'area', name: a.name, icon: a.icon, icon_color: a.icon_color } : null
 }
 
 export type PlaceGroup = { key: string; kind: 'none' | 'area' | 'project'; id?: number; name?: string; icon?: string | null; icon_color?: string | null; todos: Todo[] }

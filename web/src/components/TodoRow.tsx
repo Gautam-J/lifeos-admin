@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { deadlineText, listOf, todayIST } from '../dates'
 import { placeOf } from '../place'
+import { PlaceIcon } from './PlaceIcon'
 import { sidebarQuery } from '../queries'
 import { useScreenSelection } from '../selection'
 import type { Todo } from '../types'
@@ -105,7 +106,12 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
               </span>
             )}
           </span>
-          {place && <span className="block truncate text-[14px] leading-[18px] text-grey2">{place}</span>}
+          {place && (
+            <span className="flex items-center gap-1 text-[14px] leading-[18px] text-grey2">
+              <PlaceIcon kind={place.kind} icon={place.icon} color={place.icon_color} size={13} />
+              <span className="truncate">{place.name}</span>
+            </span>
+          )}
         </span>
         {selectable && (
           <span aria-hidden="true" className={`mr-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-blue' : 'border-bg5'}`}>

@@ -15,12 +15,14 @@ const todo = (area_id: number | null, project_id: number | null) => ({ area_id, 
 
 describe('placeOf', () => {
   it('names the project, else the area, else nothing', () => {
-    expect(placeOf(todo(null, 10), sb)).toBe('Garden')
-    expect(placeOf(todo(null, 30), sb)).toBe('Learn Spanish')
-    expect(placeOf(todo(1, null), sb)).toBe('🛒 Errands')
-    expect(placeOf(todo(null, 40), sb)).toBe('Old site')
+    expect(placeOf(todo(null, 10), sb)).toMatchObject({ kind: 'project', name: 'Garden' })
+    expect(placeOf(todo(null, 30), sb)).toMatchObject({ kind: 'project', name: 'Learn Spanish' })
+    expect(placeOf(todo(1, null), sb)).toMatchObject({ kind: 'area', name: '🛒 Errands' })
+    expect(placeOf(todo(null, 40), sb)).toMatchObject({ kind: 'project', name: 'Old site' })
     expect(placeOf(todo(null, null), sb)).toBeNull()
     expect(placeOf(todo(1, null), undefined)).toBeNull()
+    const withIcon: Sidebar = { ...sb, projects: [{ ...project(30, 'Learn Spanish'), icon: 'book-open', icon_color: 'orange' }] }
+    expect(placeOf(todo(null, 30), withIcon)).toEqual({ kind: 'project', name: 'Learn Spanish', icon: 'book-open', icon_color: 'orange' })
   })
 })
 
