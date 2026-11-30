@@ -31,7 +31,7 @@ Non-goals:
   want the other durations on the card.
 - Replacing or deleting a sent ntfy message after a tap. Tested on his phone
   on 30 Nov: iOS ignores both, and a delete adds an empty message.
-- A light theme. Automatic emoji-to-icon mapping (see Decisions).
+- A light theme.
 
 Anti-goals:
 - A button link that opens more than its one action on its one to-do.
@@ -166,8 +166,33 @@ dark. Gautam sent the same palette as an image on 1 Dec.
   `public.projects`, both null by default;
 - adds a check: `icon_color in ('red','orange','yellow','green','aqua','blue','purple','grey')`;
 - adds a check: `icon ~ '^[a-z0-9-]{1,40}$'`;
-- removes the leading emoji and the space after it from the names of areas
-  and projects (14 areas and 5 projects live);
+- sets `icon` and `icon_color` from each name's leading emoji, with the map
+  below (Gautam asked for this on 1 Dec), and then removes the leading emoji
+  and the space after it from the names of areas and projects (14 areas and
+  5 projects live). An emoji that is not in the map gets no icon;
+
+  | Emoji | Live name | icon | icon_color |
+  |---|---|---|---|
+  | ⏳ | Productivity (area) | `hourglass` | yellow |
+  | ♟️ | Chess (area), 1500 Elo (project) | `crown` | purple |
+  | 🍿 | Entertainment | `popcorn` | red |
+  | 🎸 | Guitar | `guitar` | orange |
+  | 🏍️ | Bike | `bike` | red |
+  | 🏠 | Home | `house` | aqua |
+  | 👨‍💻 | Personal | `user` | blue |
+  | 💪 | Health | `heart-pulse` | red |
+  | 💰 | Finance | `wallet` | green |
+  | 💻 | Coding | `code` | blue |
+  | 💾 | Technology | `cpu` | aqua |
+  | 📈 | Quant (area), NeoQuant (project) | `trending-up` | green |
+  | 📚 | Academics | `book-open` | yellow |
+  | 🟣 | BFHL | `circle` | purple |
+  | 🎓 | 6 Months MBA (project) | `graduation-cap` | yellow |
+  | 📖 | Reading Goal (project) | `book-open` | orange |
+  | 🟢 | IPD Analysis (project) | `circle` | green |
+
+  Every icon in this map must exist in `lucide-react` and be in the curated
+  list. The builder swaps a missing name for the nearest one and says so;
 - drops `areas.emoji`. Its Down adds the column back, empty (data loss,
   documented, as earlier migration Downs).
 
@@ -317,9 +342,9 @@ lose their emoji prefix.
 
 ## Decisions Claude made (check these)
 
-1. **No automatic emoji → icon mapping.** After the deploy, 14 areas and 5
-   projects show default icons until Gautam picks icons. A mapping table for
-   19 items is cheap to add if he wants it.
+1. **The emoji → icon map** in section 5 (Gautam asked for a map; the
+   icons and colours are Claude's picks). He can change any of them in the
+   picker.
 2. **Emoji leave the names** (not only the emoji column). Otherwise the emoji
    would still show inside every name.
 3. **A curated list of about 120 icons, not all 1,500.** All of Lucide would
