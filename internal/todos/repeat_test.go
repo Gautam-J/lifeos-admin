@@ -415,3 +415,29 @@ func TestSetRepeatDoesNotWaitForACopy(t *testing.T) {
 		t.Fatalf("SetRepeat waited for the copy's lock: %v", err)
 	}
 }
+
+// A template already due (the server was off on 29 Nov, the loop has not run
+// yet): Create Next Copy makes the copy the loop would make, today's, and
+// moves next_on past today, so the loop makes no second copy that day.
+func TestNextCopyWhenDue(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "stretch", daily, "2026-12-01", nil)
+	if _, err := pool.Exec(ctx, `update recurrences set next_on = '2026-11-29', anchor_on = '2026-11-29'`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.RepeatAction(ctx, tpl.ID, "next_copy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Repeat.NextOn != "2026-12-01" {
+		t.Errorf("next_on = %s, want 2026-12-01", got.Repeat.NextOn)
+	}
+	if made, _, err := s.MakeCopies(ctx); err != nil || made != 0 {
+		t.Errorf("the loop then made %d (%v), want 0", made, err)
+	}
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || *cs[0].StartOn != "2026-11-30" {
+		t.Errorf("copies %+v, want one dated today", cs)
+	}
+}

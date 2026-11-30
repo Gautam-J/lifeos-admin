@@ -133,20 +133,26 @@ func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int)
 	return nil
 }
 
-// copyDue makes the one copy of an active template that is due by today:
-// on the latest due date, the older ones skipped (decision 30).
-func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (made bool, skipped int, err error) {
-	if r.Paused || r.NextOn > today {
-		return false, 0, nil
-	}
+// latestDue is the latest date of r from next_on to today, and how many
+// older ones it skips (decision 30). next_on must be today or earlier.
+func latestDue(r recurrence, today string) (d string, skipped int) {
 	rule, d := r.rule(), r.NextOn
 	for {
 		n := repeats.First(rule, r.AnchorOn, dayAfter(d))
 		if n == "" || n > today {
-			break
+			return d, skipped
 		}
 		d, skipped = n, skipped+1
 	}
+}
+
+// copyDue makes the one copy of an active template that is due by today:
+// on the latest due date, the older ones skipped.
+func copyDue(ctx context.Context, tx pgx.Tx, r recurrence, today string) (made bool, skipped int, err error) {
+	if r.Paused || r.NextOn > today {
+		return false, 0, nil
+	}
+	d, skipped := latestDue(r, today)
 	return true, skipped, copyOn(ctx, tx, r, d, skipped)
 }
 
@@ -302,7 +308,11 @@ func (s *Service) RepeatAction(ctx context.Context, id int64, typ string) (Todo,
 	case "stop":
 		_, err = tx.Exec(ctx, `update public.todos set trashed = true where id = $1`, id)
 	case "next_copy":
-		err = copyOn(ctx, tx, r, r.NextOn, 0)
+		d, skipped := r.NextOn, 0
+		if d <= today { // due: the copy the loop would make, so next_on passes today and the loop makes no second one
+			d, skipped = latestDue(r, today)
+		}
+		err = copyOn(ctx, tx, r, d, skipped)
 	}
 	if err != nil {
 		return Todo{}, err
