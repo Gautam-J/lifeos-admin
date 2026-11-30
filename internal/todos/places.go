@@ -119,14 +119,15 @@ func (s *Service) ActArea(ctx context.Context, id int64, a PlaceAction) (Area, e
 		if _, err := scanArea(tx.QueryRow(ctx, `select `+areaCols+` from public.areas where id = $1 and not trashed for update`, id)); err != nil {
 			return Area{}, err
 		}
-		var projects, open int
+		var projects, open, repeating int
 		if err := tx.QueryRow(ctx, `select
 			(select count(*) from public.projects where area_id = $1 and status = 'active' and not trashed)::int,
-			(select count(*) from public.todos t where t.status = 'open' and not t.trashed and (t.area_id = $1
-				or t.project_id in (select id from public.projects where area_id = $1 and not trashed)))::int`, id).Scan(&projects, &open); err != nil {
+			count(*) filter (where t.repeat_rule is null)::int, count(*) filter (where t.repeat_rule is not null)::int
+			from public.todos t where t.status = 'open' and not t.trashed and (t.area_id = $1
+				or t.project_id in (select id from public.projects where area_id = $1 and not trashed))`, id).Scan(&projects, &open, &repeating); err != nil {
 			return Area{}, err
 		}
-		if err := notEmpty(projects, open); err != nil {
+		if err := notEmpty(projects, open, repeating); err != nil {
 			return Area{}, err
 		}
 		out, err := scanArea(tx.QueryRow(ctx, `update public.areas set trashed = true where id = $1 returning `+areaCols, id))
@@ -182,11 +183,12 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 		out, err = scanProject(tx.QueryRow(ctx, `update public.projects set status = 'done', completed_on = $2::text::date
 			where id = $1 returning `+projectCols, id, Today(s.now())))
 	case "trash":
-		var open int
-		if err := tx.QueryRow(ctx, `select count(*)::int from public.todos where project_id = $1 and status = 'open' and not trashed`, id).Scan(&open); err != nil {
+		var open, repeating int
+		if err := tx.QueryRow(ctx, `select count(*) filter (where repeat_rule is null)::int, count(*) filter (where repeat_rule is not null)::int
+			from public.todos where project_id = $1 and status = 'open' and not trashed`, id).Scan(&open, &repeating); err != nil {
 			return Project{}, err
 		}
-		if err := notEmpty(0, open); err != nil {
+		if err := notEmpty(0, open, repeating); err != nil {
 			return Project{}, err
 		}
 		// The trigger of 00006 moves its to-dos to its area.
@@ -206,13 +208,17 @@ func deref(p *string) string {
 }
 
 // notEmpty names what is left, as "2 active projects and 3 open to-dos".
-func notEmpty(projects, todos int) error {
+// Repeat templates are named apart: the pages do not list them.
+func notEmpty(projects, todos, repeating int) error {
 	var left []string
 	if projects > 0 {
 		left = append(left, plural(projects, "active project"))
 	}
 	if todos > 0 {
 		left = append(left, plural(todos, "open to-do"))
+	}
+	if repeating > 0 {
+		left = append(left, plural(repeating, "repeating to-do"))
 	}
 	if len(left) == 0 {
 		return nil

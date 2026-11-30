@@ -311,3 +311,30 @@ func TestMoveNeedsAreaID(t *testing.T) {
 		t.Error("an unknown field is accepted")
 	}
 }
+
+// The area and project pages do not list repeat templates: the refusal
+// names them apart, or it would name to-dos the page does not show.
+func TestTrashNamesRepeatingTodos(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	a := seed(t, pool, `insert into areas (name) values ('Home')`)
+	p := seed(t, pool, `insert into projects (name, status) values ('p', 'active')`)
+	for _, target := range []Target{{Kind: "project", ID: p}, {Kind: "area", ID: a}} {
+		td, err := s.Create(ctx, "bins", "", target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetRepeat(ctx, td.ID, RepeatInput{Rule: weeklySunday, NextOn: "2026-12-01"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.ActProject(ctx, p, PlaceAction{Type: "trash"})
+	if !errors.Is(err, ErrNotEmpty) || !strings.HasSuffix(err.Error(), ": 1 repeating to-do") {
+		t.Errorf("trash project = %v, want ErrNotEmpty naming 1 repeating to-do", err)
+	}
+	seed(t, pool, `insert into todos (title, area_id) values ('open', $1)`, a)
+	_, err = s.ActArea(ctx, a, PlaceAction{Type: "trash"})
+	if !errors.Is(err, ErrNotEmpty) || !strings.HasSuffix(err.Error(), ": 1 open to-do and 1 repeating to-do") {
+		t.Errorf("trash area = %v, want ErrNotEmpty naming 1 open to-do and 1 repeating to-do", err)
+	}
+}
