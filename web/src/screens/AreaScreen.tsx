@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Box, Circle } from 'lucide-react'
 import { Link } from 'react-router'
+import { BulkBar } from '../components/BulkBar'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { areaQuery } from '../queries'
+import { useSelection } from '../selection'
 import { KeepProvider, useKeep } from '../useAct'
 
 const GRAY = '#6e7178'
@@ -12,6 +14,7 @@ const GRAY = '#6e7178'
 export default function AreaScreen({ id }: { id: number }) {
   const { data } = useQuery(areaQuery(id))
   const [rows = [], keep] = useKeep(data && [...data.todos, ...data.projects.flatMap((p) => p.todos)])
+  const sel = useSelection()
   const inProjects = new Set(data?.projects.map((p) => p.project.id))
   const reorder = { kind: 'todos' as const, key: areaQuery(id).queryKey }
   return (
@@ -19,6 +22,8 @@ export default function AreaScreen({ id }: { id: number }) {
       title={data?.area.name ?? ''}
       icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
       target={{ kind: 'area', id }}
+      menu={[{ label: 'Select', onClick: sel.start }]}
+      selection={sel}
     >
       <KeepProvider value={keep}>
         <div className="mt-5">
@@ -40,6 +45,7 @@ export default function AreaScreen({ id }: { id: number }) {
             </div>
           </section>
         ))}
+        <BulkBar />
       </KeepProvider>
     </Screen>
   )

@@ -1,9 +1,11 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query'
 import { Bell, File, Flag, List } from 'lucide-react'
+import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { deadlineText, listOf, todayIST } from '../dates'
 import { placeOf } from '../place'
 import { sidebarQuery } from '../queries'
+import { useScreenSelection } from '../selection'
 import type { Todo } from '../types'
 import { useAct, useScreenKeep } from '../useAct'
 import { useReorder } from '../useReorder'
@@ -16,8 +18,12 @@ import { TodoCheckbox } from './TodoCheckbox'
 // Today), the title on one line with its small icons, the deadline on the
 // right, and its project or area under it unless hidePlace (the screen or a
 // header names it). badge: Upcoming's date before the title ("13/12").
+// In selection mode a tap selects the row, and its circle shows on the right.
 export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePlace?: boolean; badge?: string; onOpen(): void }) {
   const act = useAct()
+  const sel = useScreenSelection()
+  const selecting = !!sel?.on
+  const selected = selecting && sel.ids.has(todo.id)
   const { data } = useQuery(sidebarQuery())
   const path = useLocation().pathname
   const closed = todo.status !== 'open'
@@ -26,12 +32,13 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
   const star = listOf(todo, today) === 'today' && path !== '/today'
   const deadline = todo.due_on && deadlineText(todo.due_on, today)
   return (
-    <div className="drag-row flex min-h-11 items-center">
+    <div className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-[#23396f]' : ''}`}>
       <TodoCheckbox todo={todo} />
       <button
         type="button"
         data-todo={todo.id}
-        onClick={onOpen}
+        aria-pressed={selecting ? selected : undefined}
+        onClick={selecting ? () => sel.toggle(todo.id) : onOpen}
         className={`flex min-w-0 flex-1 items-center gap-2 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
       >
         {badge && <span className="shrink-0 rounded-[6px] bg-[#2a2c31] px-1.5 text-[15px] leading-6 text-[#9a9ca3] tabular-nums">{badge}</span>}
@@ -74,6 +81,11 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
           </span>
           {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
         </span>
+        {selecting && (
+          <span aria-hidden="true" className={`mr-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-[#4a80ec]' : 'border-[#5a5d63]'}`}>
+            {selected && <span className="size-3.5 rounded-full bg-[#4a80ec]" />}
+          </span>
+        )}
       </button>
       {todo.trashed && (
         <button
@@ -93,7 +105,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
 // keep holds which one is open. A new row has a negative id until the
 // server answers: inert, it takes no tap, key or focus until then.
 // reorder: the rows drag (decision 17) and the order is saved as kind, in
-// the cached data of key; not while a card is open.
+// the cached data of key; not while a card is open, nor in selection mode.
 export function TodoList({
   todos,
   hidePlace,
@@ -106,6 +118,11 @@ export function TodoList({
   reorder?: { kind: 'todos' | 'today'; key: QueryKey }
 }) {
   const keep = useScreenKeep()
+  const selecting = !!useScreenSelection()?.on
+  // Selection mode closes the open card.
+  useEffect(() => {
+    if (selecting && keep?.open != null) keep.setOpen(null)
+  }, [selecting, keep])
   const save = useReorder(reorder?.kind ?? 'todos', reorder?.key ?? [])
   const row = (t: Todo, drag?: Drag) => (
     <li
@@ -134,7 +151,7 @@ export function TodoList({
   return (
     <ul>
       {reorder ? (
-        <SortableList items={todos} id={(t) => t.id} onReorder={save} disabled={keep?.open != null}>
+        <SortableList items={todos} id={(t) => t.id} onReorder={save} disabled={keep?.open != null || selecting}>
           {row}
         </SortableList>
       ) : (

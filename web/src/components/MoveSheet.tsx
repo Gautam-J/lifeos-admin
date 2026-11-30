@@ -7,24 +7,24 @@ import { Sheet, SheetRow } from './Sheet'
 
 const project = <Circle size={22} color="#6d9bf5" strokeWidth={2} />
 
-// Move: Inbox, No Project, the projects without an area, then each area and its active projects; a check on the current place.
-export function MoveSheet({ todo, open, onClose, onPick }: { todo: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
+// Move: Inbox, No Project, the projects without an area, then each area and its active projects; a check on the current place (none in bulk: no todo).
+export function MoveSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
   const { data } = useQuery(sidebarQuery())
   const toProject = (id: number) => onPick({ type: 'move', to: 'project', id })
   return (
     <Sheet title="Move" open={open} onClose={onClose}>
       <div className="overflow-y-auto px-5 pb-5">
-        <SheetRow icon={<ListIcon name="inbox" size={24} />} label="Inbox" checked={todo.list === 'inbox'} onClick={() => onPick({ type: 'move', to: 'inbox' })} />
+        <SheetRow icon={<ListIcon name="inbox" size={24} />} label="Inbox" checked={todo?.list === 'inbox'} onClick={() => onPick({ type: 'move', to: 'inbox' })} />
         <SheetRow
           icon={<X size={24} strokeWidth={1.75} />}
           label="No Project"
-          checked={todo.list !== 'inbox' && !todo.area_id && !todo.project_id}
+          checked={!!todo && todo.list !== 'inbox' && !todo.area_id && !todo.project_id}
           onClick={() => onPick({ type: 'move', to: 'none' })}
         />
         {!!data?.projects.length && (
           <div className="mt-2 border-t border-[#565c64] pt-2">
             {data.projects.map((p) => (
-              <SheetRow key={p.id} icon={project} label={p.name} checked={todo.project_id === p.id} onClick={() => toProject(p.id)} />
+              <SheetRow key={p.id} icon={project} label={p.name} checked={todo?.project_id === p.id} onClick={() => toProject(p.id)} />
             ))}
           </div>
         )}
@@ -33,11 +33,11 @@ export function MoveSheet({ todo, open, onClose, onPick }: { todo: Todo; open: b
             <SheetRow
               icon={<Box size={24} color="#90c6ac" strokeWidth={1.75} />}
               label={<span className="font-semibold">{a.name}</span>}
-              checked={todo.area_id === a.id}
+              checked={todo?.area_id === a.id}
               onClick={() => onPick({ type: 'move', to: 'area', id: a.id })}
             />
             {a.projects.map((p) => (
-              <SheetRow key={p.id} icon={project} label={p.name} checked={todo.project_id === p.id} onClick={() => toProject(p.id)} />
+              <SheetRow key={p.id} icon={project} label={p.name} checked={todo?.project_id === p.id} onClick={() => toProject(p.id)} />
             ))}
           </div>
         ))}

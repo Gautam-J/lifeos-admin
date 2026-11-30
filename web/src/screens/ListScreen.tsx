@@ -3,10 +3,12 @@ import { useState } from 'react'
 import type { ListName } from '../api'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
 import { PlaceHeader } from '../components/PlaceHeader'
+import { BulkBar } from '../components/BulkBar'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { groupByPlace } from '../place'
 import { listQuery, logbookQuery, sidebarQuery } from '../queries'
+import { useSelection } from '../selection'
 import { KeepProvider, useKeep } from '../useAct'
 
 // Inbox, Today, Anytime, Someday, Logbook and Trash: one list of rows;
@@ -25,6 +27,8 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     setFailed(true)
   }
   const [rows, keep] = useKeep(data, name === 'trash')
+  const sel = useSelection()
+  const selectable = name !== 'logbook' && name !== 'trash'
   const { data: sidebar, isPending, errorUpdateCount } = useQuery(sidebarQuery())
   // The groups wait for the sidebar, which names them, until it has failed
   // once: then the rows go ungrouped, not blank. (errorUpdateCount stays up
@@ -39,6 +43,8 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
       title={LIST_TITLES[name]}
       icon={<ListIcon name={name} size={28} />}
       target={name === 'logbook' || name === 'trash' ? undefined : { kind: name }}
+      menu={selectable ? [{ label: 'Select', onClick: sel.start }] : undefined}
+      selection={selectable ? sel : undefined}
     >
       <div className="mt-5">
         <KeepProvider value={keep}>
@@ -58,6 +64,7 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
                 </section>
               ),
             )}
+          <BulkBar />
         </KeepProvider>
       </div>
       {name === 'logbook' && data?.length === loaded * 100 && (

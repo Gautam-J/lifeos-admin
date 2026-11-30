@@ -70,13 +70,14 @@ export function Calendar({ selected, onPick }: { selected: string | null; onPick
 
 // When? Today, a day, Someday, the reminder (a time on the When day) and
 // Clear. Picking Someday or Clear closes it (the card does); a day, Today
-// and a reminder keep it open, the chosen day showing its check.
-export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
+// and a reminder keep it open, the chosen day showing its check. No todo
+// (a bulk When): no checks.
+export function WhenSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
   const today = todayIST(new Date())
   const [wheel, setWheel] = useState(false)
   if (!open && wheel) setWheel(false) // however the sheet closed (a pick, ✕, Esc, outside), it reopens without the wheel
-  const when = whenText(todo, today)
-  const time = todo.remind_at && timeOfDay(todo.remind_at)
+  const when = todo && whenText(todo, today)
+  const time = todo?.remind_at ? timeOfDay(todo.remind_at) : null
   return (
     <Sheet
       title="When?"
@@ -92,7 +93,7 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: b
         <SheetRow icon={<ListIcon name="today" size={24} />} label="Today" checked={when === 'Today'} onClick={() => onPick({ type: 'when', kind: 'today' })} />
         <div className="mt-3">
           <Calendar
-            selected={todo.start_on && todo.start_on > today ? todo.start_on : null}
+            selected={todo?.start_on && todo.start_on > today ? todo.start_on : null}
             onPick={(d) => onPick(d === today ? { type: 'when', kind: 'today' } : { type: 'when', kind: 'date', date: d })}
           />
         </div>

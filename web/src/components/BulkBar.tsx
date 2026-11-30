@@ -1,0 +1,74 @@
+import { ArrowRight, CalendarDays, CircleCheck, CircleX, Flag, ListChecks, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useScreenSelection } from '../selection'
+import type { Action, Todo } from '../types'
+import { useActMany, useScreenKeep } from '../useAct'
+import { DeadlineSheet } from './DeadlineSheet'
+import { HeaderMenu } from './HeaderMenu'
+import { MoveSheet } from './MoveSheet'
+import { WhenSheet } from './WhenSheet'
+
+const item = 'flex h-11 items-center gap-2 rounded-full px-3 text-[17px] font-semibold active:bg-white/10'
+
+// The bar of selection mode (r2/14): When · Move · Delete · …, over the
+// selected rows of the screen. Hidden while nothing is selected. Every action
+// ends selection mode; When when its sheet closes, as a day or a reminder
+// keeps that sheet open (the card's rule).
+export function BulkBar() {
+  const sel = useScreenSelection()
+  const keep = useScreenKeep()
+  const actMany = useActMany()
+  // The rows a sheet acts on, taken when it opens: a When can take them off the list.
+  const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline'; todos: Todo[] } | null>(null)
+  if (!sel?.on) return null
+  const shown = keep?.shown.filter((t) => t.id > 0) ?? []
+  const chosen = () => shown.filter((t) => sel.ids.has(t.id))
+  const run = (todos: Todo[], a: Action) => todos.length > 0 && actMany(todos, a)
+  const now = (a: Action) => {
+    run(chosen(), a)
+    sel.stop()
+  }
+  const close = () => {
+    setSheet(null)
+    sel.stop()
+  }
+  const pick = (a: Action) => {
+    run(sheet?.todos ?? [], a)
+    if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) close()
+  }
+  const open = (kind: 'when' | 'move' | 'deadline') => setSheet({ kind, todos: chosen() })
+  return (
+    <>
+      {sel.ids.size > 0 && (
+        <div
+          role="toolbar"
+          aria-label={`${sel.ids.size} selected`}
+          className="fixed right-[calc(env(safe-area-inset-right)+16px)] bottom-[calc(env(safe-area-inset-bottom)+14px)] left-[calc(env(safe-area-inset-left)+16px)] z-30 flex h-[60px] items-center justify-between rounded-full bg-[#3a3f4a] px-2 text-white shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[336px]"
+        >
+          <button type="button" onClick={() => open('when')} className={item}>
+            <CalendarDays size={22} /> When
+          </button>
+          <button type="button" onClick={() => open('move')} className={item}>
+            <ArrowRight size={22} /> Move
+          </button>
+          <button type="button" onClick={() => now({ type: 'trash' })} className={item}>
+            <Trash2 size={22} /> Delete
+          </button>
+          <HeaderMenu
+            up
+            className="grid size-11 place-items-center rounded-full active:bg-white/10"
+            items={[
+              { label: 'Mark as Done', icon: <CircleCheck size={20} />, onClick: () => now({ type: 'complete' }) },
+              { label: 'Cancel', icon: <CircleX size={20} />, onClick: () => now({ type: 'cancel' }) },
+              { label: 'Deadline…', icon: <Flag size={20} />, onClick: () => open('deadline') },
+              { label: 'Select All', icon: <ListChecks size={20} />, onClick: () => sel.all(shown.map((t) => t.id)) },
+            ]}
+          />
+        </div>
+      )}
+      <WhenSheet open={sheet?.kind === 'when'} onClose={close} onPick={pick} />
+      <MoveSheet open={sheet?.kind === 'move'} onClose={close} onPick={pick} />
+      <DeadlineSheet open={sheet?.kind === 'deadline'} onClose={close} onPick={pick} />
+    </>
+  )
+}

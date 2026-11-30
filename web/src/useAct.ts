@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { createContext, useContext, useLayoutEffect, useReducer, useState } from 'react'
 import { applyAction } from './actions'
-import { act, type AreaPage, type ProjectPage } from './api'
+import { act, bulk, type AreaPage, type ProjectPage } from './api'
 import { showToast } from './components/Toast'
 import { hideUndo, showUndo } from './components/UndoBar'
 import type { Action, Todo } from './types'
@@ -157,48 +157,79 @@ const STATUS_ACTIONS = ['complete', 'cancel', 'reopen']
 type Vars = { todo: Todo; action: Action }
 type Wrote = { cache: { key: QueryKey; v: number }[]; kept?: number }
 
+// Writes action's change of todo to every cached screen and the kept row,
+// each write a version, and returns them and the changed to-do.
+function write(qc: QueryClient, keep: Keep | null, todo: Todo, action: Action): { wrote: Wrote; next: Todo } {
+  const next = applyAction(latest(qc, keep, todo), action, new Date())
+  const wrote: Wrote = { cache: [] }
+  for (const [key, data] of qc.getQueriesData(holdsTodos)) {
+    if (data === undefined) continue
+    const changed = swap(key, data, todo.id, (old) => {
+      const mine = version(next, old)
+      wrote.cache.push({ key, v: mine.v! })
+      return mine
+    })
+    if (changed !== data) qc.setQueryData(key, changed)
+  }
+  const kept = keep?.kept.get(todo.id)
+  const index = kept?.index ?? keep?.shown.findIndex((t) => t.id === todo.id) ?? -1
+  if (kept || (STATUS_ACTIONS.includes(action.type) && index >= 0)) {
+    const mine = version(next, kept?.todo)
+    wrote.kept = mine.v
+    keep!.set(todo.id, { todo: mine, index })
+  }
+  return { wrote, next }
+}
+
+// Puts back what write wrote for todo, where its versions still show.
+function unwrite(qc: QueryClient, keep: Keep | null, todo: Todo, wrote?: Wrote) {
+  const back = (t: Version, v: number) => (t.v === v ? before(v) : t)
+  for (const { key, v } of wrote?.cache ?? []) {
+    refused.add(v)
+    const data = qc.getQueryData(key)
+    const restored = data === undefined ? data : swap(key, data, todo.id, (t) => back(t, v)!)
+    if (restored !== data) qc.setQueryData(key, restored)
+  }
+  const k = keep?.kept.get(todo.id)
+  if (wrote?.kept) {
+    refused.add(wrote.kept)
+    const b = k && back(k.todo, wrote.kept)
+    if (k && b !== k.todo) keep!.set(todo.id, b && { todo: b, index: k.index })
+  }
+}
+
 // The mutation of useAct, apart so it can be tested without React.
 export const actOptions = (qc: QueryClient, keep: Keep | null) => ({
   mutationFn: ({ todo, action }: Vars) => act(todo.id, action),
   onMutate: async ({ todo, action }: Vars): Promise<Wrote> => {
     await qc.cancelQueries(holdsTodos)
-    const next = applyAction(latest(qc, keep, todo), action, new Date())
-    const wrote: Wrote = { cache: [] }
-    for (const [key, data] of qc.getQueriesData(holdsTodos)) {
-      if (data === undefined) continue
-      const changed = swap(key, data, todo.id, (old) => {
-        const mine = version(next, old)
-        wrote.cache.push({ key, v: mine.v! })
-        return mine
-      })
-      if (changed !== data) qc.setQueryData(key, changed)
-    }
-    const kept = keep?.kept.get(todo.id)
-    const index = kept?.index ?? keep?.shown.findIndex((t) => t.id === todo.id) ?? -1
-    if (kept || (STATUS_ACTIONS.includes(action.type) && index >= 0)) {
-      const mine = version(next, kept?.todo)
-      wrote.kept = mine.v
-      keep!.set(todo.id, { todo: mine, index })
-    }
+    const { wrote, next } = write(qc, keep, todo, action)
     if (action.type === 'trash') showUndo(next)
     return wrote
   },
   // No wrote: onMutate threw before it changed anything.
   onError: (_e: unknown, { todo, action }: Vars, wrote?: Wrote) => {
-    const back = (t: Version, v: number) => (t.v === v ? before(v) : t)
-    for (const { key, v } of wrote?.cache ?? []) {
-      refused.add(v)
-      const data = qc.getQueryData(key)
-      const restored = data === undefined ? data : swap(key, data, todo.id, (t) => back(t, v)!)
-      if (restored !== data) qc.setQueryData(key, restored)
-    }
-    const k = keep?.kept.get(todo.id)
-    if (wrote?.kept) {
-      refused.add(wrote.kept)
-      const b = k && back(k.todo, wrote.kept)
-      if (k && b !== k.todo) keep!.set(todo.id, b && { todo: b, index: k.index })
-    }
+    unwrite(qc, keep, todo, wrote)
     if (action.type === 'trash') hideUndo(todo.id)
+    showToast("Couldn't save. Try again.")
+  },
+  onSettled: () => refetchWhenIdle(qc),
+})
+
+type ManyVars = { todos: Todo[]; action: Action }
+
+// The mutation of useActMany: the same per to-do, around one bulk request.
+export const actManyOptions = (qc: QueryClient, keep: Keep | null) => ({
+  mutationFn: ({ todos, action }: ManyVars) => bulk(todos.map((t) => t.id), action),
+  onMutate: async ({ todos, action }: ManyVars): Promise<Wrote[]> => {
+    await qc.cancelQueries(holdsTodos)
+    const writes = todos.map((t) => write(qc, keep, t, action))
+    if (action.type === 'trash') showUndo(writes.map((w) => w.next))
+    return writes.map((w) => w.wrote)
+  },
+  onError: (_e: unknown, { todos, action }: ManyVars, wrote?: Wrote[]) => {
+    todos.forEach((t, i) => unwrite(qc, keep, t, wrote?.[i]))
+    if (action.type === 'trash') hideUndo(todos[0].id)
     showToast("Couldn't save. Try again.")
   },
   onSettled: () => refetchWhenIdle(qc),
@@ -233,4 +264,12 @@ export function useAct(): (todo: Todo, action: Action) => void {
   const qc = useQueryClient()
   const { mutate } = useMutation(actOptions(qc, useContext(KeepContext)))
   return (todo, action) => mutate({ todo, action })
+}
+
+// actMany(todos, action) does action to every one of todos at once, in one
+// request: all of them change, or (refused) all go back.
+export function useActMany(): (todos: Todo[], action: Action) => void {
+  const qc = useQueryClient()
+  const { mutate } = useMutation(actManyOptions(qc, useContext(KeepContext)))
+  return (todos, action) => mutate({ todos, action })
 }

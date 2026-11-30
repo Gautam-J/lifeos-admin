@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { ListIcon } from '../components/ListIcon'
+import { BulkBar } from '../components/BulkBar'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { dateBadge, todayIST, upcomingGroup, type UpcomingGroup } from '../dates'
 import { listQuery } from '../queries'
 import type { Todo } from '../types'
+import { useSelection } from '../selection'
 import { KeepProvider, useKeep } from '../useAct'
 
 // Upcoming, grouped as in Things: each of the next 7 days ("30 Tomorrow"),
@@ -13,6 +15,7 @@ import { KeepProvider, useKeep } from '../useAct'
 export default function Upcoming() {
   const { data } = useQuery(listQuery('upcoming'))
   const [rows, keep] = useKeep(data)
+  const sel = useSelection()
   const today = todayIST(new Date())
   const groups = new Map<string, { group: UpcomingGroup; first: string; todos: Todo[] }>()
   for (const t of rows ?? []) {
@@ -27,7 +30,7 @@ export default function Upcoming() {
     groups.set(group.key, g)
   }
   return (
-    <Screen title="Upcoming" icon={<ListIcon name="upcoming" size={28} />}>
+    <Screen title="Upcoming" icon={<ListIcon name="upcoming" size={28} />} menu={[{ label: 'Select', onClick: sel.start }]} selection={sel}>
       <div className="pt-2.5">
         <KeepProvider value={keep}>
           {[...groups.values()]
@@ -46,6 +49,7 @@ export default function Upcoming() {
                 <TodoList todos={todos} badge={(t) => dateBadge((t.start_on ?? t.due_on)!, g.kind)} />
               </section>
             ))}
+          <BulkBar />
         </KeepProvider>
       </div>
     </Screen>
