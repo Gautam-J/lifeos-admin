@@ -7,7 +7,7 @@ import { listQuery } from '../queries'
 import type { Todo } from '../types'
 import { KeepProvider, useKeep } from '../useAct'
 
-// Upcoming: the to-dos by day ("30 Tomorrow", "1 Tuesday"), each with its area under the title.
+// Upcoming: the to-dos by day ("30 Tomorrow", "1 Tuesday"), each with its project or area under the title.
 export default function Upcoming() {
   const { data } = useQuery(listQuery('upcoming'))
   const [rows, keep] = useKeep(data)
@@ -33,7 +33,7 @@ export default function Upcoming() {
                     <span className="text-[30px] leading-none">{h.num}</span>
                     <span className="flex-1 border-t border-[#3a3c42] pt-2 text-[17px] leading-none text-[#a1a3a9]">{h.label}</span>
                   </h2>
-                  <TodoList todos={todos} showArea />
+                  <TodoList todos={todos} />
                 </section>
               )
             })}

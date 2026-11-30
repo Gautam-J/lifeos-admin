@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Todo } from './types'
-import { addDays, dayHeading, gridDays, listOf, shortDate, timeOfDay, todayIST, whenText } from './dates'
+import { addDays, dayHeading, deadlineText, gridDays, listOf, longDate, shortDate, timeOfDay, todayIST, whenText } from './dates'
 
 describe('dates', () => {
   it('todayIST is the date in Asia/Kolkata', () => {
@@ -33,6 +33,21 @@ describe('dates', () => {
     expect(shortDate('2027-12-31', '2026-11-29')).toBe('31 Dec')
   })
 
+  it('deadlineText counts the days left or past', () => {
+    expect(deadlineText('2026-12-01', '2026-11-29')).toEqual({ short: '2d left', long: '2 days left', late: false })
+    expect(deadlineText('2026-11-30', '2026-11-29')).toEqual({ short: '1d left', long: '1 day left', late: false })
+    expect(deadlineText('2026-11-29', '2026-11-29')).toEqual({ short: 'today', long: 'today', late: true })
+    expect(deadlineText('2026-11-28', '2026-11-29')).toEqual({ short: '1d ago', long: '1 day ago', late: true })
+    expect(deadlineText('2026-11-19', '2026-11-29')).toEqual({ short: '10d ago', long: '10 days ago', late: true })
+    expect(deadlineText('2027-01-01', '2026-12-31')).toEqual({ short: '1d left', long: '1 day left', late: false })
+  })
+
+  it('longDate has the weekday this year and the year in another', () => {
+    expect(longDate('2026-12-01', '2026-11-29')).toBe('Tue, 1 Dec')
+    expect(longDate('2036-01-01', '2026-11-29')).toBe('1 Jan 2036')
+    expect(longDate('2025-12-31', '2026-01-01')).toBe('31 Dec 2025')
+  })
+
   it('timeOfDay is the time in IST', () => {
     expect(timeOfDay('2026-11-29T23:30:00Z')).toBe('05:00')
     expect(timeOfDay('2026-11-29T18:30:00Z')).toBe('00:00')
@@ -54,6 +69,8 @@ describe('dates', () => {
     expect(whenText(t({ start_on: '2026-11-20' }), '2026-11-29')).toBe('Today') // overdue shows in Today
     expect(whenText(t({ start_on: '2026-11-30' }), '2026-11-29')).toBe('Tomorrow')
     expect(whenText(t({ start_on: '2026-12-12' }), '2026-11-29')).toBe('12 Dec')
+    expect(whenText(t({ start_on: '2036-01-01' }), '2026-11-29')).toBe('1 Jan 2036') // another year
+    expect(whenText(t({ start_on: '2027-01-02' }), '2026-12-31')).toBe('Sat') // within the week: still the weekday
     expect(whenText(t({ list: 'someday' }), '2026-11-29')).toBe('Someday')
   })
 

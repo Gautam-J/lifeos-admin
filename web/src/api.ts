@@ -3,7 +3,7 @@ import type { Action, Target, Todo } from './types'
 // The shapes of internal/web/api.go.
 export type Project = { id: number; name: string; area_id: number | null; status: string }
 export type Area = { id: number; name: string; emoji: string; projects: Project[] }
-export type Sidebar = { areas: Area[]; projects: Project[]; today: number; inbox: number }
+export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number }
 export type ProjectPage = { project: Project; todos: Todo[] }
 export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
 export type ChecklistItem = { id: number; todo_id: number; title: string; done: boolean; sort_order: number }

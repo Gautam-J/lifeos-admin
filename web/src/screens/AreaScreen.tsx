@@ -21,7 +21,7 @@ export default function AreaScreen({ id }: { id: number }) {
     >
       <KeepProvider value={keep}>
         <div className="mt-5">
-          <TodoList todos={rows.filter((t) => !inProjects.has(t.project_id ?? 0))} />
+          <TodoList todos={rows.filter((t) => !inProjects.has(t.project_id ?? 0))} hidePlace />
         </div>
         {data?.projects.map(({ project }) => (
           <section key={project.id} aria-label={project.name} className="mt-8">
@@ -35,7 +35,7 @@ export default function AreaScreen({ id }: { id: number }) {
               </Link>
             </h2>
             <div className="mt-1">
-              <TodoList todos={rows.filter((t) => t.project_id === project.id)} />
+              <TodoList todos={rows.filter((t) => t.project_id === project.id)} hidePlace />
             </div>
           </section>
         ))}

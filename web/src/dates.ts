@@ -28,6 +28,22 @@ export function shortDate(d: string, today: string): string {
   return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`
 }
 
+// "Tue, 1 Dec" this year, "1 Jan 2036" in another (the card's dates).
+export function longDate(d: string, today: string): string {
+  const day = utcDay(d)
+  const date = `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`
+  return d.slice(0, 4) === today.slice(0, 4) ? `${weekday(d).slice(0, 3)}, ${date}` : `${date} ${day.getUTCFullYear()}`
+}
+
+// A deadline as the row ("2d left") and the card ("2 days left") say it; late from its day on.
+export function deadlineText(due: string, today: string): { short: string; long: string; late: boolean } {
+  const n = Math.round((utcDay(due).getTime() - utcDay(today).getTime()) / DAY_MS)
+  if (n === 0) return { short: 'today', long: 'today', late: true }
+  const word = n > 0 ? 'left' : 'ago'
+  const abs = Math.abs(n)
+  return { short: `${abs}d ${word}`, long: `${abs} ${abs === 1 ? 'day' : 'days'} ${word}`, late: n < 0 }
+}
+
 // "05:00": the time of an instant in IST.
 export const timeOfDay = (iso: string): string =>
   new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -41,11 +57,12 @@ export function gridDays(today: string, page: number): string[] {
   return Array.from({ length: 28 }, (_, i) => addDays(start, i))
 }
 
-// The When chip of a to-do card: "Today" (also when overdue), "Tomorrow", "Tue", "12 Dec", "Someday" or nothing.
+// The When chip of a to-do card: "Today" (also when overdue), "Tomorrow", "Tue", "12 Dec", "1 Jan 2036", "Someday" or nothing.
 export function whenText(t: Todo, today: string): string | null {
   if (t.list === 'someday') return 'Someday'
   if (!t.start_on) return null
-  return t.start_on <= today ? 'Today' : shortDate(t.start_on, today)
+  if (t.start_on <= today) return 'Today'
+  return t.start_on >= addDays(today, 7) && t.start_on.slice(0, 4) !== today.slice(0, 4) ? longDate(t.start_on, today) : shortDate(t.start_on, today)
 }
 
 // The list that shows a to-do (the Lists rules of the spec); a to-do in both Today and Inbox is named Today.

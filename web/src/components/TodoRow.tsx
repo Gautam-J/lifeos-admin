@@ -1,24 +1,39 @@
 import { useQuery } from '@tanstack/react-query'
 import { Bell, File, Flag, List } from 'lucide-react'
-import { shortDate, todayIST } from '../dates'
+import { useLocation } from 'react-router'
+import { deadlineText, listOf, todayIST } from '../dates'
+import { placeOf } from '../place'
 import { sidebarQuery } from '../queries'
 import type { Todo } from '../types'
 import { useAct, useScreenKeep } from '../useAct'
+import { ListIcon } from './ListIcon'
 import { TodoCard } from './TodoCard'
 import { TodoCheckbox } from './TodoCheckbox'
 
-// A row as in Things: the checkbox, the title on one line and its small icons; with showArea, the area under it.
-export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boolean; onOpen(): void }) {
+// A row as in Things: the checkbox, ★ when it is also in Today (outside
+// Today), the title on one line with its small icons, the deadline on the
+// right, and its project or area under it unless hidePlace (the screen or a
+// header names it).
+export function TodoRow({ todo, hidePlace, onOpen }: { todo: Todo; hidePlace?: boolean; onOpen(): void }) {
   const act = useAct()
   const { data } = useQuery(sidebarQuery())
+  const path = useLocation().pathname
   const closed = todo.status !== 'open'
-  const area = showArea ? data?.areas.find((a) => a.id === todo.area_id || a.projects.some((p) => p.id === todo.project_id)) : undefined
+  const place = hidePlace ? null : placeOf(todo, data)
   const today = todayIST(new Date())
+  const star = listOf(todo, today) === 'today' && path !== '/today'
+  const deadline = todo.due_on && deadlineText(todo.due_on, today)
   return (
     <div className="flex min-h-11 items-center">
       <TodoCheckbox todo={todo} />
       <button type="button" data-todo={todo.id} onClick={onOpen} className={`min-w-0 flex-1 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}>
         <span className="flex items-center gap-1 text-[17px] leading-[22px]">
+          {star && (
+            <span data-today className="shrink-0">
+              <ListIcon name="today" size={13} />
+              <span className="sr-only">Today: </span>
+            </span>
+          )}
           <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
           <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
             {todo.remind_at && (
@@ -40,21 +55,15 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
               </>
             )}
           </span>
-          {todo.due_on && (
-            <span
-              className={`flex shrink-0 items-center gap-0.5 text-[13px] ${todo.due_on <= today && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}
-            >
-              <Flag size={12} />
+          {deadline && (
+            <span className={`ml-auto flex shrink-0 items-center gap-1 pl-1 text-[14px] ${deadline.late && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}>
+              <Flag size={13} fill="currentColor" />
               <span className="sr-only">, deadline </span>
-              {shortDate(todo.due_on, today)}
+              {deadline.short}
             </span>
           )}
         </span>
-        {area && (
-          <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">
-            {area.name}
-          </span>
-        )}
+        {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
       </button>
       {todo.trashed && (
         <button
@@ -73,7 +82,7 @@ export function TodoRow({ todo, showArea, onOpen }: { todo: Todo; showArea?: boo
 // The rows of a list. A tap on a row opens its card in place; the screen's
 // keep holds which one is open. A new row has a negative id until the
 // server answers: inert, it takes no tap, key or focus until then.
-export function TodoList({ todos, showArea }: { todos: Todo[]; showArea?: boolean }) {
+export function TodoList({ todos, hidePlace }: { todos: Todo[]; hidePlace?: boolean }) {
   const keep = useScreenKeep()
   return (
     <ul>
@@ -89,7 +98,7 @@ export function TodoList({ todos, showArea }: { todos: Todo[]; showArea?: boolea
               }}
             />
           ) : (
-            <TodoRow todo={t} showArea={showArea} onOpen={() => keep?.setOpen(t.id)} />
+            <TodoRow todo={t} hidePlace={hidePlace} onOpen={() => keep?.setOpen(t.id)} />
           )}
         </li>
       ))}

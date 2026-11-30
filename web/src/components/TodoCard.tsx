@@ -1,6 +1,6 @@
 import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, SquareX, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { shortDate, timeOfDay, todayIST, whenText } from '../dates'
+import { deadlineText, longDate, timeOfDay, todayIST, whenText } from '../dates'
 import type { Action, Todo } from '../types'
 import { useAct } from '../useAct'
 import { Checklist } from './Checklist'
@@ -41,6 +41,8 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   const [checklist, setChecklist] = useState<'shown' | 'adding' | null>(todo.checklist_total > 0 ? 'shown' : null)
   const when = whenText(todo, today)
   const time = todo.remind_at && timeOfDay(todo.remind_at)
+  const deadline = todo.due_on && { date: longDate(todo.due_on, today), ...deadlineText(todo.due_on, today) }
+  const late = deadline && deadline.late && todo.status === 'open'
 
   // The focus moves into the card, so the keyboard reaches it (no keyboard pops up on the phone).
   useEffect(() => {
@@ -126,15 +128,16 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
                 )}
               </button>
             )}
-            {todo.due_on && (
+            {deadline && (
               <button
                 type="button"
-                aria-label={`Deadline ${shortDate(todo.due_on, today)}`}
+                aria-label={`Deadline ${deadline.date}, ${deadline.long}`}
                 onClick={() => setSheet('deadline')}
-                className={`flex h-11 items-center gap-1.5 ${todo.due_on <= today && todo.status === 'open' ? 'text-[#ff453a]' : ''}`}
+                className={`flex h-11 items-center gap-1.5 ${late ? 'text-[#ff453a]' : ''}`}
               >
-                <Flag size={17} />
-                Deadline: {shortDate(todo.due_on, today)}
+                <Flag size={17} fill="currentColor" />
+                {deadline.date}
+                <span className={`ml-1 ${late ? '' : 'text-[#8e8e93]'}`}>{deadline.long}</span>
               </button>
             )}
           </div>

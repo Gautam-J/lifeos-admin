@@ -16,7 +16,7 @@ const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => do
 
 describe('Logbook', () => {
   it('keeps the shown rows when the next page fails, and tries it again', async () => {
-    vi.mocked(getSidebar).mockResolvedValue({ areas: [], projects: [], today: 0, inbox: 0 })
+    vi.mocked(getSidebar).mockResolvedValue({ areas: [], projects: [], other_projects: [], today: 0, inbox: 0 })
     let fail = true
     vi.mocked(getList).mockImplementation(async (_, offset = 0) => {
       if (offset === 0) return page(1, 100)

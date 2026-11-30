@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addDays, longDate, todayIST } from '../web/src/dates'
 import { insert, istDay, unique } from './helpers'
 
 // A change shows on the screen before the network answers: the actions wait
@@ -35,6 +36,7 @@ test('edit a to-do', async ({ page, request }) => {
   await insert(request, { title, list: 'anytime', start_days: 5 })
   const tomorrow = istDay(1)
   const deadline = istDay(3)
+  const today = todayIST(new Date())
 
   let delay = NETWORK
   await page.route('**/api/todos/*/actions', async (route) => {
@@ -78,9 +80,9 @@ test('edit a to-do', async ({ page, request }) => {
     .getByRole('dialog', { name: 'Deadline' })
     .getByRole('button', { name: `${deadline.weekday} ${deadline.num} ${deadline.month}`, exact: true })
     .click()
-  await expect(card.getByLabel(`Deadline ${deadline.weekday.slice(0, 3)}`, { exact: true })).toBeVisible({ timeout: FAST })
+  await expect(card.getByLabel(`Deadline ${longDate(addDays(today, 3), today)}, 3 days left`, { exact: true })).toBeVisible({ timeout: FAST })
 
-  // Move to Garden (area Errands). The card shows no project, so the card is
+  // Move to project Garden. The card shows no project, so the card is
   // closed to see it on the row. Esc waits for the sheet to finish closing,
   // which takes time: the answer is held 2.5 s here so it still comes after.
   delay = 2500
@@ -89,7 +91,7 @@ test('edit a to-do', async ({ page, request }) => {
   await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Garden' }).click()
   await expect(page.getByRole('dialog', { name: 'Move' })).toBeHidden()
   await page.keyboard.press('Escape')
-  await expect(row).toContainText('Errands', { timeout: FAST })
+  await expect(row).toContainText('Garden', { timeout: FAST })
   delay = NETWORK
 
   // Trash: the row goes and the bar shows at once.
