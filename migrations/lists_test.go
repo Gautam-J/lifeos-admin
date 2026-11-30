@@ -120,10 +120,10 @@ func TestListAnytime(t *testing.T) {
 	add(t, admin, "trashed", inAnytime(map[string]string{"trashed": "true"}))
 	add(t, admin, "template", inAnytime(map[string]string{"repeat_rule": `'{"raw":"x"}'`}))
 
-	// Unlinked first, then by area (a project counts in its area): the area's
-	// own to-dos, then its projects.
+	// Unlinked first (the newer on top: the trigger of 00005), then by area (a
+	// project counts in its area): the area's own to-dos, then its projects.
 	wantTitles(t, titles(t, app, `select title from lifeos_admin.list_anytime(`+d+`)`),
-		"loose", "started", "a1 own", "a1 project 1", "a1 project 2", "a2 own")
+		"started", "loose", "a1 own", "a1 project 1", "a1 project 2", "a2 own")
 }
 
 func TestListSomeday(t *testing.T) {
@@ -143,13 +143,13 @@ func TestListInbox(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	add(t, admin, "second", map[string]string{"sort_order": "2"})
 	add(t, admin, "first", map[string]string{"sort_order": "1"})
-	add(t, admin, "unsorted", nil)
+	add(t, admin, "unsorted", nil) // the trigger of 00005 gives it a position below every other
 	add(t, admin, "anytime", map[string]string{"list": "'anytime'"})
 	add(t, admin, "done", map[string]string{"status": "'done'"})
 	add(t, admin, "trashed", map[string]string{"trashed": "true"})
 	add(t, admin, "template", map[string]string{"repeat_rule": `'{"raw":"x"}'`})
 
-	wantTitles(t, titles(t, app, `select title from lifeos_admin.list_inbox()`), "first", "second", "unsorted")
+	wantTitles(t, titles(t, app, `select title from lifeos_admin.list_inbox()`), "unsorted", "first", "second")
 }
 
 func TestListLogbookPaging(t *testing.T) {
