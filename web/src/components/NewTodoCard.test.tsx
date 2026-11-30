@@ -25,6 +25,7 @@ describe('NewTodoCard', () => {
   let root: Root
   let target: Target // refused drafts wait per target: each test has its own project
   let n = 0
+  const onDone = vi.fn()
   beforeEach(() => {
     vi.clearAllMocks()
     qc = new QueryClient()
@@ -34,7 +35,7 @@ describe('NewTodoCard', () => {
     root = createRoot(el)
   })
   afterEach(() => act(() => root.unmount()))
-  const open = () => act(() => root.render(<QueryClientProvider client={qc}>{<NewTodoCard target={target} onDone={() => {}} />}</QueryClientProvider>))
+  const open = () => act(() => root.render(<QueryClientProvider client={qc}>{<NewTodoCard target={target} onDone={onDone} />}</QueryClientProvider>))
   const closeCard = () => act(() => root.render(<QueryClientProvider client={qc}>{null}</QueryClientProvider>))
   const field = (name: string) => el.querySelector<HTMLTextAreaElement>(`[aria-label=${name}]`)!
   const type = (name: string, value: string) =>
@@ -48,6 +49,34 @@ describe('NewTodoCard', () => {
     await act(async () => a.reject(new ApiError(0, 'network error')))
     await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining("Couldn't save")))
   }
+
+  it('Enter saves and closes', async () => {
+    open()
+    pending()
+    type('Title', 'milk')
+    enter()
+    await vi.waitFor(() => expect(createTodo).toHaveBeenCalledTimes(1))
+    expect(createTodo).toHaveBeenCalledWith('milk', '', target)
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter on a blank title keeps the card', () => {
+    open()
+    type('Title', '   ')
+    enter()
+    expect(createTodo).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('Enter in notes adds a line', () => {
+    open()
+    type('Title', 'milk')
+    type('Notes', 'one\ntwo')
+    act(() => field('Notes').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(field('Notes').value).toContain('\n')
+    expect(createTodo).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+  })
 
   it('keeps a refused draft while the next one is typed, without mixing their notes, and brings it back after', async () => {
     open()

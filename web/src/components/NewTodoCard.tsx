@@ -59,10 +59,9 @@ function draftTodo(title: string, notes: string, target: Target): Todo {
 }
 
 // Quick add: an empty card at the top of the list with the keyboard up.
-// Enter (the keyboard's ✓) adds the to-do to the list at once and leaves the
-// card empty for the next one; Esc or a tap outside closes it, keeping what
-// was typed. When the server refuses, the row goes, a toast says so, and the
-// draft waits: it shows in this card (or the next one of this target) once
+// Enter (the keyboard's ✓) adds the to-do to the list at once and closes the
+// card; Esc or a tap outside closes it, keeping what was typed. When the
+// server refuses, the row goes, a toast says so, and the draft waits: it shows in this card (or the next one of this target) once
 // the card is empty, one at a time, never mixed into a draft being typed.
 // Editing it takes it into the card; Enter sends it again.
 export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void }) {
@@ -109,13 +108,13 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
   }
   const save = () => {
     const d = back ?? { title, notes }
-    if (!d.title.trim()) return
+    if (!d.title.trim()) return false
     if (back) take(k)
     mutate(draftTodo(d.title.trim(), d.notes, target))
     if (target.kind === 'inbox' && !location.pathname.startsWith('/inbox')) showToast('Added to the Inbox.')
     setTitle('')
     setNotes('')
-    ref.current?.focus()
+    return true
   }
   const close = () => {
     save()
@@ -147,7 +146,9 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               e.preventDefault()
-              save()
+              if (!save()) return
+              e.currentTarget.blur()
+              onDone()
             }}
             className="mt-[11px] min-w-0 flex-1 resize-none bg-transparent text-[17px] leading-[22px] outline-none placeholder:text-[#717782] [field-sizing:content]"
           />

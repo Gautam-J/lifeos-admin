@@ -18,10 +18,9 @@ test('quick add to Inbox and Today', async ({ page }) => {
     await page.getByRole('button', { name: 'New To-Do' }).click()
     await page.getByLabel('Title').fill(title)
     await page.keyboard.press('Enter')
+    await expect(page.locator('section[aria-label="New To-Do"]')).toBeHidden()
     await expect(checkbox(page, title)).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByLabel('Title')).toBeHidden()
-    await expect(checkbox(page, title)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New To-Do' })).toBeVisible()
 
     await page.reload()
     await expect(checkbox(page, title)).toBeVisible()
