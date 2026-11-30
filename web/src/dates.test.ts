@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Todo } from './types'
-import { addDays, dayHeading, deadlineText, gridDays, listOf, longDate, shortDate, timeOfDay, todayIST, whenText } from './dates'
+import { addDays, dateBadge, dayHeading, deadlineText, gridDays, listOf, longDate, shortDate, timeOfDay, todayIST, upcomingGroup, whenText } from './dates'
 
 describe('dates', () => {
   it('todayIST is the date in Asia/Kolkata', () => {
@@ -19,6 +19,36 @@ describe('dates', () => {
     expect(dayHeading('2026-12-01', '2026-11-29')).toEqual({ num: '1', label: 'Tuesday' })
     expect(dayHeading('2026-12-06', '2026-11-29')).toEqual({ num: '6', label: 'Sunday' })
     expect(dayHeading('2026-09-05', '2026-09-01')).toEqual({ num: '5', label: 'Saturday' })
+  })
+
+  it('upcomingGroup: 7 days, the rest of that month, 3 months, years up to this one + 4, then Later', () => {
+    const g = (d: string, today = '2026-11-29') => upcomingGroup(d, today)
+    expect(g('2026-11-30')).toEqual({ key: '2026-11-30', kind: 'day', num: '30', label: 'Tomorrow' })
+    expect(g('2026-12-06')).toEqual({ key: '2026-12-06', kind: 'day', num: '6', label: 'Sunday' })
+    expect(g('2026-12-07')).toEqual({ key: '2026-12', kind: 'range', label: 'December 7–31' })
+    expect(g('2026-12-31')).toEqual({ key: '2026-12', kind: 'range', label: 'December 7–31' })
+    expect(g('2027-01-01')).toEqual({ key: '2027-01', kind: 'month', label: 'January' })
+    expect(g('2027-03-31')).toEqual({ key: '2027-03', kind: 'month', label: 'March' })
+    expect(g('2027-04-01')).toEqual({ key: '2027', kind: 'year', label: '2027' })
+    expect(g('2027-12-31')).toEqual({ key: '2027', kind: 'year', label: '2027' })
+    expect(g('2030-01-31')).toEqual({ key: '2030', kind: 'year', label: '2030' })
+    expect(g('2031-01-01')).toEqual({ key: 'later', kind: 'later', label: 'Later' })
+    // today + 8 is a 1st: no rest-of-month group, the 3 months start there.
+    expect(g('2026-12-01', '2026-11-23')).toEqual({ key: '2026-12', kind: 'month', label: 'December' })
+    expect(g('2027-02-28', '2026-11-23')).toEqual({ key: '2027-02', kind: 'month', label: 'February' })
+    expect(g('2027-03-01', '2026-11-23')).toEqual({ key: '2027', kind: 'year', label: '2027' })
+    // Across a year end.
+    expect(g('2027-01-02', '2026-12-25')).toEqual({ key: '2027-01', kind: 'range', label: 'January 2–31' })
+    expect(g('2027-04-30', '2026-12-25')).toEqual({ key: '2027-04', kind: 'month', label: 'April' })
+    expect(g('2027-05-01', '2026-12-25')).toEqual({ key: '2027', kind: 'year', label: '2027' })
+  })
+
+  it('dateBadge: none in a day group, the year in Later, else dd/mm', () => {
+    expect(dateBadge('2026-11-30', 'day')).toBeNull()
+    expect(dateBadge('2026-12-13', 'range')).toBe('13/12')
+    expect(dateBadge('2027-01-01', 'month')).toBe('01/01')
+    expect(dateBadge('2028-03-03', 'year')).toBe('03/03')
+    expect(dateBadge('2034-01-01', 'later')).toBe('2034')
   })
 
   it('shortDate', () => {

@@ -9,6 +9,7 @@ const DAY_MS = 86_400_000
 // Fixed English names: locales differ ("Sept" in en-GB); Things says "Sep".
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const utcDay = (d: string) => new Date(`${d}T00:00:00Z`)
 const weekday = (d: string) => WEEKDAYS[utcDay(d).getUTCDay()]
 
@@ -17,6 +18,34 @@ export const addDays = (d: string, n: number): string => new Date(utcDay(d).getT
 // The heading of a day in Upcoming: "30 Tomorrow", "1 Tuesday".
 export function dayHeading(d: string, today: string): { num: string; label: string } {
   return { num: String(utcDay(d).getUTCDate()), label: d === addDays(today, 1) ? 'Tomorrow' : weekday(d) }
+}
+
+// The 1st of the month k months after the month of d.
+const monthStart = (d: string, k: number) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1 + k, 1)).toISOString().slice(0, 10)
+
+export type UpcomingGroup = { key: string; kind: 'day' | 'range' | 'month' | 'year' | 'later'; num?: string; label: string }
+
+// The group of a date in Upcoming (decision 7): each of the next 7 days; the
+// rest of the month of the 8th day ("December 7–31", none when that is a
+// 1st); the 3 months after it; each year up to this year + 4; then Later.
+export function upcomingGroup(d: string, today: string): UpcomingGroup {
+  const first = addDays(today, 8)
+  if (d < first) return { key: d, kind: 'day', ...dayHeading(d, today) }
+  const month = d.slice(0, 7)
+  const name = MONTH_NAMES[Number(d.slice(5, 7)) - 1]
+  const ranged = !first.endsWith('-01')
+  if (ranged && month === first.slice(0, 7)) {
+    return { key: month, kind: 'range', label: `${name} ${Number(first.slice(8))}–${Number(addDays(monthStart(first, 1), -1).slice(8))}` }
+  }
+  if (d < monthStart(first, ranged ? 4 : 3)) return { key: month, kind: 'month', label: name }
+  const year = d.slice(0, 4)
+  return Number(year) <= Number(today.slice(0, 4)) + 4 ? { key: year, kind: 'year', label: year } : { key: 'later', kind: 'later', label: 'Later' }
+}
+
+// The badge of a row outside the day groups: "13/12", or the year in Later.
+export function dateBadge(d: string, kind: UpcomingGroup['kind']): string | null {
+  if (kind === 'day') return null
+  return kind === 'later' ? d.slice(0, 4) : `${d.slice(8)}/${d.slice(5, 7)}`
 }
 
 // "Today", "Tomorrow", a weekday within the next week, else "1 Dec".

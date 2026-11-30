@@ -13,8 +13,8 @@ import { TodoCheckbox } from './TodoCheckbox'
 // A row as in Things: the checkbox, ★ when it is also in Today (outside
 // Today), the title on one line with its small icons, the deadline on the
 // right, and its project or area under it unless hidePlace (the screen or a
-// header names it).
-export function TodoRow({ todo, hidePlace, onOpen }: { todo: Todo; hidePlace?: boolean; onOpen(): void }) {
+// header names it). badge: Upcoming's date before the title ("13/12").
+export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePlace?: boolean; badge?: string; onOpen(): void }) {
   const act = useAct()
   const { data } = useQuery(sidebarQuery())
   const path = useLocation().pathname
@@ -26,44 +26,52 @@ export function TodoRow({ todo, hidePlace, onOpen }: { todo: Todo; hidePlace?: b
   return (
     <div className="flex min-h-11 items-center">
       <TodoCheckbox todo={todo} />
-      <button type="button" data-todo={todo.id} onClick={onOpen} className={`min-w-0 flex-1 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}>
-        <span className="flex items-center gap-1 text-[17px] leading-[22px]">
-          {star && (
-            <span data-today className="shrink-0">
-              <ListIcon name="today" size={13} />
-              <span className="sr-only">Today: </span>
+      <button
+        type="button"
+        data-todo={todo.id}
+        onClick={onOpen}
+        className={`flex min-w-0 flex-1 items-center gap-2 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
+      >
+        {badge && <span className="shrink-0 rounded-[6px] bg-[#2a2c31] px-1.5 text-[15px] leading-6 text-[#9a9ca3] tabular-nums">{badge}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1 text-[17px] leading-[22px]">
+            {star && (
+              <span data-today className="shrink-0">
+                <ListIcon name="today" size={13} />
+                <span className="sr-only">Today: </span>
+              </span>
+            )}
+            <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
+            <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
+              {todo.remind_at && (
+                <>
+                  <Bell size={12} fill="currentColor" />
+                  <span className="sr-only">, reminder</span>
+                </>
+              )}
+              {todo.notes && (
+                <>
+                  <File size={12} />
+                  <span className="sr-only">, notes</span>
+                </>
+              )}
+              {todo.checklist_total > 0 && (
+                <>
+                  <List size={13} />
+                  <span className="sr-only">, checklist</span>
+                </>
+              )}
             </span>
-          )}
-          <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
-          <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
-            {todo.remind_at && (
-              <>
-                <Bell size={12} fill="currentColor" />
-                <span className="sr-only">, reminder</span>
-              </>
-            )}
-            {todo.notes && (
-              <>
-                <File size={12} />
-                <span className="sr-only">, notes</span>
-              </>
-            )}
-            {todo.checklist_total > 0 && (
-              <>
-                <List size={13} />
-                <span className="sr-only">, checklist</span>
-              </>
+            {deadline && (
+              <span className={`ml-auto flex shrink-0 items-center gap-1 pl-1 text-[14px] ${deadline.late && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}>
+                <Flag size={13} fill="currentColor" />
+                <span className="sr-only">, deadline </span>
+                {deadline.short}
+              </span>
             )}
           </span>
-          {deadline && (
-            <span className={`ml-auto flex shrink-0 items-center gap-1 pl-1 text-[14px] ${deadline.late && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}>
-              <Flag size={13} fill="currentColor" />
-              <span className="sr-only">, deadline </span>
-              {deadline.short}
-            </span>
-          )}
+          {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
         </span>
-        {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
       </button>
       {todo.trashed && (
         <button
@@ -82,7 +90,7 @@ export function TodoRow({ todo, hidePlace, onOpen }: { todo: Todo; hidePlace?: b
 // The rows of a list. A tap on a row opens its card in place; the screen's
 // keep holds which one is open. A new row has a negative id until the
 // server answers: inert, it takes no tap, key or focus until then.
-export function TodoList({ todos, hidePlace }: { todos: Todo[]; hidePlace?: boolean }) {
+export function TodoList({ todos, hidePlace, badge }: { todos: Todo[]; hidePlace?: boolean; badge?: (t: Todo) => string | null }) {
   const keep = useScreenKeep()
   return (
     <ul>
@@ -98,7 +106,7 @@ export function TodoList({ todos, hidePlace }: { todos: Todo[]; hidePlace?: bool
               }}
             />
           ) : (
-            <TodoRow todo={t} hidePlace={hidePlace} onOpen={() => keep?.setOpen(t.id)} />
+            <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
           )}
         </li>
       ))}

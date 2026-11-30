@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addDays, longDate, todayIST } from '../web/src/dates'
+import { addDays, dateBadge, longDate, todayIST, upcomingGroup } from '../web/src/dates'
 import { insert, istDay, unique } from './helpers'
 
 // A change shows on the screen before the network answers: the actions wait
@@ -155,11 +155,29 @@ test('upcoming', async ({ page, request }) => {
   const due = unique('deadline in 3 days')
   await insert(request, { title: reminded, list: 'anytime', start_days: 1, remind: '09:00' })
   await insert(request, { title: due, list: 'anytime', due_days: 3 })
+  // A day, the rest of the month or a month, a month, and Later (6 years on).
+  const rows = [1, 10, 60, 6 * 365 + 2].map((days) => ({ days, title: unique(`in ${days} days`) }))
+  for (const r of rows) await insert(request, { title: r.title, list: 'anytime', start_days: r.days })
   await page.goto('/upcoming')
   const tomorrow = istDay(1)
   const later = istDay(3)
   await expect(page.getByRole('region', { name: `${tomorrow.num} Tomorrow`, exact: true }).getByRole('checkbox', { name: reminded })).toBeVisible()
   await expect(page.getByRole('region', { name: `${later.num} ${later.weekday}`, exact: true }).getByRole('checkbox', { name: due })).toBeVisible()
+
+  const today = todayIST(new Date())
+  const groups = rows.map((r) => ({ ...r, date: addDays(today, r.days), group: upcomingGroup(addDays(today, r.days), today) }))
+  for (const g of groups) {
+    const heading = g.group.kind === 'day' ? `${g.group.num} ${g.group.label}` : g.group.label
+    await expect(page.getByRole('region', { name: heading, exact: true }).getByRole('checkbox', { name: g.title })).toBeVisible()
+  }
+  // The groups in date order, and each row outside the day groups with its date badge.
+  const shown = await page.locator('main section[aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  const at = groups.map((g) => shown.indexOf(g.group.kind === 'day' ? `${g.group.num} ${g.group.label}` : g.group.label))
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+  for (const g of groups.slice(1)) {
+    await expect(page.locator('button[data-todo]', { hasText: g.title })).toContainText(dateBadge(g.date, g.group.kind)!)
+  }
+  expect(groups[3].group.kind).toBe('later')
 })
 
 test('live change', async ({ page, request }) => {
