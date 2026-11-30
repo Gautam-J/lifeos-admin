@@ -24,6 +24,7 @@ const todo = (id: number, extra: Partial<Todo> = {}): Todo => ({
   done_at: null,
   trashed: false,
   sort_order: id,
+  today_order: null,
   checklist_total: 0,
   created_at: '2026-11-01T00:00:00Z',
   ...extra,

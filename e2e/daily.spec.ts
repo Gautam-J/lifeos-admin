@@ -190,3 +190,19 @@ test('live change', async ({ page, request }) => {
   await insert(request, { title })
   await expect(checkbox(page, title)).toBeVisible({ timeout: 2000 })
 })
+
+test('quick add stays on top', async ({ page }) => {
+  const [first, second] = [unique('first'), unique('second')]
+  await page.goto('/inbox')
+  for (const title of [first, second]) {
+    await page.getByRole('button', { name: 'New To-Do' }).click()
+    await page.getByLabel('Title').fill(title)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('section[aria-label="New To-Do"]')).toBeHidden()
+  }
+  const top = () => page.getByRole('checkbox').first()
+  await expect(top()).toHaveAccessibleName(second)
+  await page.reload()
+  await expect(top()).toHaveAccessibleName(second)
+  await expect(page.getByRole('checkbox').nth(1)).toHaveAccessibleName(first)
+})

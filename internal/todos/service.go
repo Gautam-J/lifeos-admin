@@ -84,6 +84,7 @@ type todoRow struct {
 	DoneAt         *time.Time `db:"done_at"`
 	Trashed        bool       `db:"trashed"`
 	SortOrder      *float64   `db:"sort_order"`
+	TodayOrder     *float64   `db:"today_order"`
 	ChecklistTotal int        `db:"checklist_total"`
 	CreatedAt      time.Time  `db:"created_at"`
 }
@@ -92,7 +93,7 @@ type todoRow struct {
 // from is a table or function with alias t.
 func todoSelect(from string) string {
 	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
-		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order,
+		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order,
 		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at
 		from ` + from + ` t `
 }
@@ -323,7 +324,7 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 	err = s.q.WithTx(tx).UpdateTodo(ctx, store.UpdateTodoParams{
 		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
 		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn,
-		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed,
+		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed, TodayOrder: t2.TodayOrder,
 	})
 	if err != nil {
 		return Todo{}, mapErr(err)

@@ -13,6 +13,7 @@ export type Todo = {
   done_at: string | null
   trashed: boolean
   sort_order: number | null
+  today_order: number | null
   checklist_total: number
   created_at: string
 }

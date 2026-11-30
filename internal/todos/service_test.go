@@ -546,3 +546,113 @@ func TestChecklistTickKeepsDoneAt(t *testing.T) {
 func ptr[T any](v T) *T { return &v }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// A new to-do goes on top of its list, above the rows already there (the
+// trigger of 00005 gives it a position below every other).
+func TestCreateGoesOnTop(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	old1 := seed(t, pool, `insert into todos (title, sort_order) values ('old 1', 1)`)
+	old2 := seed(t, pool, `insert into todos (title, sort_order) values ('old 2', 2)`)
+	a, err := s.Create(ctx, "A", "", Target{Kind: "inbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Create(ctx, "B", "", Target{Kind: "inbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.List(ctx, "inbox", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{b.ID, a.ID, old1, old2}; !slices.Equal(ids(got), want) {
+		t.Errorf("inbox = %v, want %v", ids(got), want)
+	}
+}
+
+func TestCreateInTodayGoesOnTop(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	old := seed(t, pool, `insert into todos (title, list, start_on, sort_order) values ('old', 'anytime', '2026-11-30', 1)`)
+	ordered := seed(t, pool, `insert into todos (title, list, start_on, sort_order, today_order) values ('ordered', 'anytime', '2026-11-30', 0, 1)`)
+	a, err := s.Create(ctx, "A", "", Target{Kind: "today"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.List(ctx, "today", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{a.ID, old, ordered}; !slices.Equal(ids(got), want) {
+		t.Errorf("today = %v, want %v", ids(got), want)
+	}
+}
+
+func TestActWhenClearsTodayOrder(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	id := seed(t, pool, `insert into todos (title, list, start_on, today_order) values ('x', 'anytime', '2026-11-30', 4)`)
+	order := func() (o *float64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `select today_order from todos where id = $1`, id).Scan(&o); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	if _, err := s.Act(ctx, id, Action{Type: "title", Value: ptr("y")}); err != nil {
+		t.Fatal(err)
+	}
+	if o := order(); o == nil || *o != 4 {
+		t.Errorf("today_order after a title change = %v, want 4", o)
+	}
+	if _, err := s.Act(ctx, id, Action{Type: "when", Kind: "date", Date: ptr("2026-12-05")}); err != nil {
+		t.Fatal(err)
+	}
+	if o := order(); o != nil {
+		t.Errorf("today_order after a new day = %v, want null", *o)
+	}
+}
+
+func TestSidebarFollowsSortOrder(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	ctx := context.Background()
+	var a, z int64
+	admin.QueryRow(ctx, `insert into areas (name, sort_order) values ('A area', 2) returning id`).Scan(&a)
+	admin.QueryRow(ctx, `insert into areas (name, sort_order) values ('Z area', 1) returning id`).Scan(&z)
+	for _, sql := range []string{
+		`insert into projects (name, area_id, status, sort_order) values ('p-a', ` + itoa(z) + `, 'active', 2)`,
+		`insert into projects (name, area_id, status, sort_order) values ('p-b', ` + itoa(z) + `, 'active', 1)`,
+		`insert into projects (name, status, sort_order) values ('loose-a', 'active', 2)`,
+		`insert into projects (name, status, sort_order) values ('loose-b', 'active', 1)`,
+		`insert into projects (name, status, sort_order) values ('other-a', 'done', 2)`,
+		`insert into projects (name, status, sort_order) values ('other-b', 'done', 1)`,
+	} {
+		if _, err := admin.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb, err := s.Sidebar(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(ps []Project) (out []string) {
+		for _, p := range ps {
+			out = append(out, p.Name)
+		}
+		return out
+	}
+	if len(sb.Areas) != 2 || sb.Areas[0].Name != "Z area" || sb.Areas[1].Name != "A area" {
+		t.Fatalf("areas = %+v, want Z area then A area", sb.Areas)
+	}
+	if got := names(sb.Areas[0].Projects); !slices.Equal(got, []string{"p-b", "p-a"}) {
+		t.Errorf("area projects = %v", got)
+	}
+	if got := names(sb.Loose); !slices.Equal(got, []string{"loose-b", "loose-a"}) {
+		t.Errorf("loose = %v", got)
+	}
+	if got := names(sb.Others); !slices.Equal(got, []string{"other-b", "other-a"}) {
+		t.Errorf("others = %v", got)
+	}
+}

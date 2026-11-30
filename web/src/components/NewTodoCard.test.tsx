@@ -60,6 +60,15 @@ describe('NewTodoCard', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
+  it('the optimistic row is first', async () => {
+    qc.setQueryData(['project', n], { project: { id: n }, todos: [{ id: 5, title: 'old' }] })
+    open()
+    pending()
+    type('Title', 'milk')
+    enter()
+    await vi.waitFor(() => expect(qc.getQueryData<{ todos: Todo[] }>(['project', n])?.todos.map((t) => t.title)).toEqual(['milk', 'old']))
+  })
+
   it('Enter on a blank title keeps the card', () => {
     open()
     type('Title', '   ')

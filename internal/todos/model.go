@@ -19,6 +19,7 @@ type Todo struct {
 	DoneAt         *time.Time `json:"done_at"`
 	Trashed        bool       `json:"trashed"`
 	SortOrder      *float64   `json:"sort_order"`
+	TodayOrder     *float64   `json:"today_order"`
 	ChecklistTotal int        `json:"checklist_total"`
 	CreatedAt      time.Time  `json:"created_at"`
 }

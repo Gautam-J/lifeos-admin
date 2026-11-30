@@ -16,6 +16,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -37,6 +38,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -58,6 +60,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -79,6 +82,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -100,6 +104,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -122,6 +127,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -143,6 +149,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -165,6 +172,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -186,6 +194,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -208,6 +217,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -229,6 +239,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -250,6 +261,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -271,6 +283,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -292,6 +305,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -313,6 +327,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -334,6 +349,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -355,6 +371,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -376,6 +393,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -397,6 +415,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -418,6 +437,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -439,6 +459,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -465,6 +486,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -492,6 +514,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -518,6 +541,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -539,6 +563,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -560,6 +585,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -581,6 +607,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -602,6 +629,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -623,6 +651,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -644,6 +673,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -665,6 +695,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -686,6 +717,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -706,6 +738,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -727,6 +760,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -753,6 +787,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -779,6 +814,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -800,6 +836,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -821,6 +858,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -842,6 +880,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -863,6 +902,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -889,6 +929,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -910,6 +951,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -931,6 +973,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -952,6 +995,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -973,6 +1017,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -995,6 +1040,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1016,6 +1062,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1038,6 +1085,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1059,6 +1107,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1081,6 +1130,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1102,6 +1152,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1128,6 +1179,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1155,6 +1207,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1175,6 +1228,7 @@
       "done_at": "2026-11-29T06:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1196,6 +1250,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1216,6 +1271,7 @@
       "done_at": "2026-11-29T06:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1237,6 +1293,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1257,6 +1314,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1278,6 +1336,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1298,6 +1357,7 @@
       "done_at": null,
       "trashed": true,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1319,6 +1379,7 @@
       "done_at": null,
       "trashed": true,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1339,6 +1400,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1360,6 +1422,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1381,6 +1444,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1402,6 +1466,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1428,6 +1493,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1453,6 +1519,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1474,6 +1541,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1495,6 +1563,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1516,6 +1585,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1537,6 +1607,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1562,6 +1633,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1583,6 +1655,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1604,6 +1677,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1625,6 +1699,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1646,6 +1721,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1667,6 +1743,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1688,6 +1765,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1708,6 +1786,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1729,6 +1808,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1749,6 +1829,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1770,6 +1851,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1790,6 +1872,7 @@
       "done_at": "2026-11-29T06:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1811,6 +1894,7 @@
       "done_at": "2026-11-20T10:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1831,6 +1915,7 @@
       "done_at": "2026-11-29T06:00:00Z",
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1852,6 +1937,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1878,6 +1964,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1899,6 +1986,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1920,6 +2008,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1941,6 +2030,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -1962,6 +2052,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -1983,6 +2074,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }
@@ -2004,6 +2096,7 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     },
@@ -2026,6 +2119,184 @@
       "done_at": null,
       "trashed": false,
       "sort_order": null,
+      "today_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "when date clears today_order",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "when",
+      "kind": "date",
+      "date": "2026-12-05"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-12-05",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "title keeps today_order",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "title",
+      "value": "Buy bread"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy bread",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "remind on an undated to-do clears today_order",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "inbox",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "remind",
+      "time": "09:00"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": "2026-11-29T03:30:00Z",
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
+    "name": "when today on a to-do already today keeps today_order",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "when",
+      "kind": "today"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": "2026-11-29",
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": 3,
       "checklist_total": 0,
       "created_at": "2026-11-01T00:00:00Z"
     }

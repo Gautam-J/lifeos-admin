@@ -30,7 +30,7 @@ function take(k: string) {
   changed()
 }
 
-// The query whose screen shows new to-dos of target; the server puts them last (no sort_order).
+// The query whose screen shows new to-dos of target; the server puts them first (its trigger gives them the lowest sort_order).
 const keyOf = (t: Target): QueryKey => (t.kind === 'area' || t.kind === 'project' ? [t.kind, t.id] : ['list', t.kind])
 function edit(qc: QueryClient, key: QueryKey, f: (rows: Todo[]) => Todo[]) {
   qc.setQueryData<Todo[] | { todos: Todo[] }>(key, (d) => d && (Array.isArray(d) ? f(d) : { ...d, todos: f(d.todos) }))
@@ -53,6 +53,7 @@ function draftTodo(title: string, notes: string, target: Target): Todo {
     done_at: null,
     trashed: false,
     sort_order: null,
+    today_order: null,
     checklist_total: 0,
     created_at: now.toISOString(),
   }
@@ -81,7 +82,7 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
     mutationFn: (t: Todo) => createTodo(t.title, t.notes, target),
     onMutate: async (t: Todo) => {
       await qc.cancelQueries({ queryKey: key })
-      edit(qc, key, (rows) => [...rows, t])
+      edit(qc, key, (rows) => [t, ...rows])
     },
     onSuccess: (saved, t) => edit(qc, key, (rows) => rows.map((r) => (r.id === t.id ? saved : r))),
     onError: (_e, t) => {

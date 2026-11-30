@@ -48,6 +48,7 @@ func dateArg(d *string) (string, error) {
 
 // Apply returns t after action a. It reads no clock: now is the only time input.
 func Apply(t Todo, a Action, now time.Time) (Todo, error) {
+	start := t.StartOn
 	switch a.Type {
 	case "title":
 		if a.Value == nil {
@@ -160,6 +161,9 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		t.Trashed = false
 	default:
 		return t, invalid("action type %q", a.Type)
+	}
+	if (start == nil) != (t.StartOn == nil) || (start != nil && *start != *t.StartOn) {
+		t.TodayOrder = nil // a new day gives it a new place in Today
 	}
 	return t, nil
 }

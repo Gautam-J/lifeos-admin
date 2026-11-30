@@ -13,7 +13,13 @@ function dateArg(d: string | null | undefined): string {
 }
 
 // Returns a new to-do; throws on an invalid action. It reads no clock: now is the only time input.
+// A new start_on clears today_order (the Go twin does the same).
 export function applyAction(t: Todo, a: Action, now: Date): Todo {
+  const r = apply(t, a, now)
+  return r.start_on === t.start_on ? r : { ...r, today_order: null }
+}
+
+function apply(t: Todo, a: Action, now: Date): Todo {
   switch (a.type) {
     case 'title': {
       // Same set as the Go twin: JS white space (incl. U+FEFF) and U+0085.
