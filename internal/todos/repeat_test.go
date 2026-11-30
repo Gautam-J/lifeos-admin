@@ -393,3 +393,25 @@ func TestActOnTemplate(t *testing.T) {
 		t.Errorf("bulk on a template: err = %v, want ErrNotFound", err)
 	}
 }
+
+// A copy pass holds a key-share lock on its template (the copy's repeat_of)
+// while it waits for the rule row that SetRepeat writes next: SetRepeat must
+// not wait for that lock, or the two deadlock.
+func TestSetRepeatDoesNotWaitForACopy(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", nil)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `insert into todos (title, repeat_of) values ('copy', $1)`, tpl.ID); err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if _, err := s.SetRepeat(short, tpl.ID, RepeatInput{Rule: monthlyFirst, NextOn: "2026-12-01"}); err != nil {
+		t.Fatalf("SetRepeat waited for the copy's lock: %v", err)
+	}
+}

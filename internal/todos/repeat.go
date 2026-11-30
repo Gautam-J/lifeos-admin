@@ -225,8 +225,10 @@ func (s *Service) SetRepeat(ctx context.Context, id int64, in RepeatInput) (Todo
 	}
 	defer tx.Rollback(ctx)
 	var template, open bool
+	// no key update: a copy pass holds a key share on the template (its
+	// copy's repeat_of) while it waits for the rule row; for update would deadlock with it.
 	err = tx.QueryRow(ctx, `select repeat_rule is not null, status = 'open' and not trashed
-		from public.todos where id = $1 for update`, id).Scan(&template, &open)
+		from public.todos where id = $1 for no key update`, id).Scan(&template, &open)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Todo{}, ErrNotFound
 	} else if err != nil {
