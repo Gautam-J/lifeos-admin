@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -46,6 +47,8 @@ func main() {
 		err = migrate(os.Args[2:])
 	case "backfill-things":
 		err = backfillThings(os.Args[2:])
+	case "import-repeats":
+		err = importRepeats(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "lifeos-admin: unknown command %q\n\n", os.Args[1])
 		usage()
@@ -66,7 +69,10 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  backfill-things <csv> [--again]")
 	fmt.Fprintln(os.Stderr, "                 set list and sort_order from the CSV of scripts/things_export.py;")
 	fmt.Fprintln(os.Stderr, "                 it runs once, and --again runs it one more time")
-	fmt.Fprintln(os.Stderr, "                 (migrate and backfill-things refuse the live database, port 5432,")
+	fmt.Fprintln(os.Stderr, "  import-repeats <json>")
+	fmt.Fprintln(os.Stderr, "                 give the Things repeat templates their rules from the JSON of")
+	fmt.Fprintln(os.Stderr, "                 scripts/things_repeats.py; a second run changes nothing")
+	fmt.Fprintln(os.Stderr, "                 (migrate, backfill-things and import-repeats refuse the live database, port 5432,")
 	fmt.Fprintln(os.Stderr, "                 5435 or 6543, and any database without a schema dryrun,")
 	fmt.Fprintln(os.Stderr, "                 unless given --live)")
 }
@@ -319,5 +325,42 @@ func backfillThings(args []string) error {
 		return err
 	}
 	fmt.Printf("csv rows %d\n%+v\n", len(rows), res)
+	return nil
+}
+
+func importRepeats(args []string) error {
+	args, live := takeFlag(args, "--live")
+	if len(args) != 1 {
+		return errors.New("usage: lifeos-admin import-repeats <json> [--live]")
+	}
+	env, err := requireEnv(os.Getenv, "LIFEOS_MIGRATE_DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	if err := refuseLive(env[0], live); err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(args[0])
+	if err != nil {
+		return err
+	}
+	var export todos.ThingsRepeats
+	if err := json.Unmarshal(raw, &export); err != nil {
+		return fmt.Errorf("%s: %w", args[0], err)
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, env[0])
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer pool.Close()
+	if err := refuseUnlessDryrun(pool.QueryRow(ctx, dryrunQuery), live); err != nil {
+		return err
+	}
+	res, err := todos.ImportRepeats(ctx, pool, export, todos.Today(time.Now()))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("templates %d, copies %d\n%+v\n", len(export.Templates), len(export.Instances), res)
 	return nil
 }

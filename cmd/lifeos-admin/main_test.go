@@ -234,3 +234,43 @@ func TestMigrateLiveReturns(t *testing.T) {
 		}
 	}
 }
+
+func writeExport(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "repeats.json")
+	if err := os.WriteFile(path, []byte(`{"templates": [], "instances": []}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The port check comes before any connection: the host does not resolve,
+// so only the check can give an error that names --live.
+func TestImportRepeatsRefusesLivePort(t *testing.T) {
+	t.Setenv("LIFEOS_MIGRATE_DATABASE_URL", "postgres://u:pw@nohost.invalid:5432/postgres")
+	err := importRepeats([]string{writeExport(t)})
+	if err == nil || !strings.Contains(err.Error(), "--live") {
+		t.Fatalf("err = %v, want the refusal that names --live", err)
+	}
+}
+
+// The second layer: a database without the schema dryrun is refused unless
+// --live; with it, or with --live, the import runs and returns.
+func TestImportRepeatsNeedsDryrunOrLive(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	t.Setenv("LIFEOS_MIGRATE_DATABASE_URL", testURL(admin))
+	path := writeExport(t)
+	err := returnsWithin(t, func() error { return importRepeats([]string{path}) })
+	if err == nil || !strings.Contains(err.Error(), "dryrun") {
+		t.Fatalf("no schema dryrun: err = %v, want the refusal", err)
+	}
+	if err := returnsWithin(t, func() error { return importRepeats([]string{path, "--live"}) }); err != nil {
+		t.Fatalf("--live: %v", err)
+	}
+	if _, err := admin.Exec(context.Background(), `create schema dryrun`); err != nil {
+		t.Fatal(err)
+	}
+	if err := returnsWithin(t, func() error { return importRepeats([]string{path}) }); err != nil {
+		t.Fatalf("dry-run copy: %v", err)
+	}
+}
