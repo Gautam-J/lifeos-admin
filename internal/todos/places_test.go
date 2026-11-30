@@ -2,6 +2,7 @@ package todos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -226,21 +227,21 @@ func TestMoveProjectToNoArea(t *testing.T) {
 	p := seed(t, pool, `insert into projects (name, area_id, status) values ('p', $1, 'active')`, a)
 	seed(t, pool, `insert into projects (name, area_id, status, sort_order) values ('first', $1, 'active', 5)`, b)
 
-	got, err := s.ActProject(ctx, p, PlaceAction{Type: "move", AreaID: &b})
+	got, err := s.ActProject(ctx, p, PlaceAction{Type: "move", AreaID: &b, HasArea: true})
 	if err != nil || got.AreaID == nil || *got.AreaID != b {
 		t.Fatalf("move to Work = %+v, %v", got, err)
 	}
 	if got := names(sidebar(t, s).Areas[1].Projects); !slices.Equal(got, []string{"first", "p"}) {
 		t.Errorf("Work = %v, want p at the end", got)
 	}
-	got, err = s.ActProject(ctx, p, PlaceAction{Type: "move"})
+	got, err = s.ActProject(ctx, p, PlaceAction{Type: "move", HasArea: true})
 	if err != nil || got.AreaID != nil {
 		t.Fatalf("move to no area = %+v, %v", got, err)
 	}
 	if got := names(sidebar(t, s).Loose); !slices.Equal(got, []string{"p"}) {
 		t.Errorf("loose = %v", got)
 	}
-	if _, err := s.ActProject(ctx, p, PlaceAction{Type: "move", AreaID: ptr(int64(999))}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.ActProject(ctx, p, PlaceAction{Type: "move", AreaID: ptr(int64(999)), HasArea: true}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("move to unknown area: %v", err)
 	}
 }
@@ -273,5 +274,40 @@ func TestCompleteLeavesTrashedTodos(t *testing.T) {
 	pool.QueryRow(ctx, `select status from todos where id = $1`, trashed).Scan(&status)
 	if status != "open" {
 		t.Errorf("trashed to-do is %s, want open", status)
+	}
+}
+
+func TestMoveNeedsAreaID(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	a := seed(t, pool, `insert into areas (name) values ('Home')`)
+	p := seed(t, pool, `insert into projects (name, area_id, status, sort_order) values ('p', $1, 'active', 1)`, a)
+	seed(t, pool, `insert into projects (name, area_id, status, sort_order) values ('q', $1, 'active', 2)`, a)
+
+	var pa PlaceAction
+	if err := json.Unmarshal([]byte(`{"type":"move"}`), &pa); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ActProject(ctx, p, pa); !errors.Is(err, ErrInvalid) {
+		t.Errorf("move without area_id: %v, want ErrInvalid", err)
+	}
+	// Its own area: nothing moves.
+	if err := json.Unmarshal([]byte(`{"type":"move","area_id":`+itoa(a)+`}`), &pa); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ActProject(ctx, p, pa); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(sidebar(t, s).Areas[0].Projects); !slices.Equal(got, []string{"p", "q"}) {
+		t.Errorf("Home = %v, want p still first", got)
+	}
+	if err := json.Unmarshal([]byte(`{"type":"move","area_id":null}`), &pa); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.ActProject(ctx, p, pa); err != nil || got.AreaID != nil {
+		t.Errorf("move with area_id null = %+v, %v; want no area", got, err)
+	}
+	if err := json.Unmarshal([]byte(`{"type":"move","nope":1}`), &pa); err == nil {
+		t.Error("an unknown field is accepted")
 	}
 }

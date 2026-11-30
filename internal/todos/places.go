@@ -1,7 +1,9 @@
 package todos
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,11 +12,28 @@ import (
 )
 
 // PlaceAction is one change to an area or a project. AreaID is used by move
-// (null: no area).
+// (null: no area); HasArea says the body named it, so a move that forgot it
+// does not take the project out of its area.
 type PlaceAction struct {
-	Type   string  `json:"type"`
-	Value  *string `json:"value,omitempty"`
-	AreaID *int64  `json:"area_id"`
+	Type    string  `json:"type"`
+	Value   *string `json:"value,omitempty"`
+	AreaID  *int64  `json:"area_id"`
+	HasArea bool    `json:"-"`
+}
+
+func (a *PlaceAction) UnmarshalJSON(b []byte) error {
+	type plain PlaceAction // without this method
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields() // as the API's decode does
+	if err := d.Decode((*plain)(a)); err != nil {
+		return err
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(b, &keys); err != nil {
+		return err
+	}
+	_, a.HasArea = keys["area_id"]
+	return nil
 }
 
 const areaCols = `id, name, coalesce(emoji, '')::text`
@@ -142,12 +161,16 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 	}
 	var out Project
 	switch a.Type {
-	case "move": // to the end of the new area
+	case "move": // to the end of the new area; its own area keeps its place
+		if !a.HasArea {
+			return Project{}, invalid("move needs area_id (null: no area)")
+		}
 		if err := liveArea(ctx, tx, a.AreaID); err != nil {
 			return Project{}, err
 		}
 		out, err = scanProject(tx.QueryRow(ctx, `update public.projects set area_id = $2,
-			sort_order = (select coalesce(max(sort_order), 0) + 1 from public.projects where area_id is not distinct from $2 and id <> $1)
+			sort_order = case when area_id is not distinct from $2 then sort_order else
+				(select coalesce(max(sort_order), 0) + 1 from public.projects where area_id is not distinct from $2 and id <> $1) end
 			where id = $1 returning `+projectCols, id, a.AreaID))
 	case "complete": // templates too: a done project makes no copies
 		if cur.Status != "active" { // a done or canceled project keeps its completed_on
