@@ -184,7 +184,7 @@ plain to-dos. If that matters, restore from the backup of step 2 instead.
 
 Migrations 00009 and 00010: sent reminders lose `remind_at` and keep
 `notified_at`; areas and projects get `icon` and `icon_color`, the emoji
-leave the names and `areas.emoji` is dropped. Do "First deploy" steps 6 to 9
+leave the names and `areas.emoji` is dropped. Do "First deploy" steps 6 to 8
 for the hook route first (add `LIFEOS_HOOK_KEY` to `deploy/.env`), then, from
 the repository, with the same subshell pattern as release 2 (never type the
 live URL):
