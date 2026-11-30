@@ -37,6 +37,29 @@ func TestTrashedDefaultsFalse(t *testing.T) {
 	}
 }
 
+func TestSortOrderRange(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	conn, err := admin.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `set role anon`); err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Exec(ctx, `reset role`)
+	for _, v := range []string{"-Infinity", "NaN", "2e15"} {
+		_, err := conn.Exec(ctx, `insert into todos(title, sort_order) values ('x', $1::double precision)`, v)
+		if err == nil || !strings.Contains(err.Error(), "todos_sort_order_range") {
+			t.Errorf("anon insert sort_order %s: %v, want todos_sort_order_range", v, err)
+		}
+	}
+	if _, err := conn.Exec(ctx, `insert into todos(title, sort_order) values ('x', -121378)`); err != nil {
+		t.Errorf("anon insert sort_order -121378: %v", err)
+	}
+}
+
 func TestPlacesDown(t *testing.T) {
 	db := testdb.Baseline(t)
 	ctx := context.Background()
@@ -58,6 +81,9 @@ func TestPlacesDown(t *testing.T) {
 	}
 	if n := count(`select count(*) from information_schema.columns where table_name in ('areas', 'projects') and column_name = 'trashed'`); n != 0 {
 		t.Errorf("%d trashed columns left", n)
+	}
+	if n := count(`select count(*) from pg_constraint where conname = 'todos_sort_order_range'`); n != 0 {
+		t.Error("constraint todos_sort_order_range is still there")
 	}
 
 	conn, err := db.Conn(ctx)
