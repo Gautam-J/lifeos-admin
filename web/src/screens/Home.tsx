@@ -62,7 +62,7 @@ export default function Home() {
                 <NavLink to={`/${name}`} className={`${row} gap-1.5`}>
                   <ListIcon name={name} />
                   <span className="flex-1 font-semibold">{LIST_TITLES[name]}</span>
-                  {name === 'today' && !!data?.today && <span className="text-[#8b8f97]">{data.today}</span>}
+                  {(name === 'today' || name === 'inbox') && !!data?.[name] && <span className="text-[#8b8f97]">{data[name]}</span>}
                 </NavLink>
               </li>
             ))}
