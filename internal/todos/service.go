@@ -16,6 +16,10 @@ import (
 // ErrNotFound is returned for an unknown id, and for a repeat template, which no list shows.
 var ErrNotFound = errors.New("not found")
 
+// ErrNotEmpty refuses to trash an area or a project that still holds
+// something; the error names what is left.
+var ErrNotEmpty = errors.New("not empty")
+
 type Project struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`

@@ -27,6 +27,10 @@ func (a *api) routes(r chi.Router) {
 	r.Get("/api/lists/{name}", a.list)
 	r.Get("/api/areas/{id}", a.area)
 	r.Get("/api/projects/{id}", a.project)
+	r.Post("/api/areas", a.createArea)
+	r.Post("/api/areas/{id}/actions", a.actArea)
+	r.Post("/api/projects", a.createProject)
+	r.Post("/api/projects/{id}/actions", a.actProject)
 	r.Get("/api/search", a.search)
 	r.Post("/api/reorder", a.reorder)
 	r.Post("/api/todos", a.create)
@@ -60,6 +64,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, todos.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, todos.ErrNotEmpty):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, context.Canceled): // the client went away
 		slog.Debug("api: request canceled", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
@@ -299,4 +305,69 @@ func (a *api) reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) createArea(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	area, err := a.todos.CreateArea(r.Context(), body.Name)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"area": area})
+}
+
+func (a *api) actArea(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var action todos.PlaceAction
+	if !decode(w, r, &action) {
+		return
+	}
+	area, err := a.todos.ActArea(r.Context(), id, action)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"area": area})
+}
+
+func (a *api) createProject(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name   string `json:"name"`
+		AreaID *int64 `json:"area_id"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	p, err := a.todos.CreateProject(r.Context(), body.Name, body.AreaID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"project": p})
+}
+
+func (a *api) actProject(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var action todos.PlaceAction
+	if !decode(w, r, &action) {
+		return
+	}
+	p, err := a.todos.ActProject(r.Context(), id, action)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"project": p})
 }

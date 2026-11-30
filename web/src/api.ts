@@ -72,3 +72,14 @@ export const setChecklistItem = async (id: number, patch: { title?: string; done
 export const deleteChecklistItem = (id: number) => call<void>('DELETE', `/api/checklist/${id}`)
 export type ReorderKind = 'todos' | 'today' | 'checklist' | 'areas' | 'projects'
 export const reorder = (kind: ReorderKind, ids: number[]) => call<void>('POST', '/api/reorder', { kind, ids })
+export type PlaceAction =
+  | { type: 'rename'; value: string }
+  | { type: 'move'; area_id: number | null }
+  | { type: 'complete' | 'trash' }
+export const createArea = async (name: string) => (await call<{ area: Area }>('POST', '/api/areas', { name })).area
+export const actArea = async (id: number, action: PlaceAction) =>
+  (await call<{ area: Area }>('POST', `/api/areas/${id}/actions`, action)).area
+export const createProject = async (name: string, areaId: number | null) =>
+  (await call<{ project: Project }>('POST', '/api/projects', { name, area_id: areaId })).project
+export const actProject = async (id: number, action: PlaceAction) =>
+  (await call<{ project: Project }>('POST', `/api/projects/${id}/actions`, action)).project

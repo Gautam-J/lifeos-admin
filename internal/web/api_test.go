@@ -328,3 +328,42 @@ func TestBulkUnknownIDIs404(t *testing.T) {
 		t.Errorf("inbox = %+v, want A still open", got)
 	}
 }
+
+func TestCreateAreaRoute(t *testing.T) {
+	e := newAPI(t)
+	a := unmarshal[todos.Area](t, e.call(t, "POST", "/api/areas", `{"name":" 🌱 Garden "}`, 201)["area"])
+	if a.Name != "🌱 Garden" || a.ID == 0 {
+		t.Errorf("area = %+v", a)
+	}
+	e.call(t, "POST", "/api/areas", `{"name":" "}`, 400)
+	p := unmarshal[todos.Project](t, e.call(t, "POST", "/api/projects", `{"name":"Fence","area_id":`+strconv.FormatInt(a.ID, 10)+`}`, 201)["project"])
+	if p.Name != "Fence" || p.AreaID == nil || *p.AreaID != a.ID || p.Status != "active" {
+		t.Errorf("project = %+v", p)
+	}
+	path := "/api/projects/" + strconv.FormatInt(p.ID, 10) + "/actions"
+	p = unmarshal[todos.Project](t, e.call(t, "POST", path, `{"type":"move","area_id":null}`, 200)["project"])
+	if p.AreaID != nil {
+		t.Errorf("moved project = %+v, want no area", p)
+	}
+	a = unmarshal[todos.Area](t, e.call(t, "POST", "/api/areas/"+strconv.FormatInt(a.ID, 10)+"/actions", `{"type":"rename","value":"Yard"}`, 200)["area"])
+	if a.Name != "Yard" {
+		t.Errorf("renamed area = %+v", a)
+	}
+}
+
+func TestTrashNonEmptyIs409(t *testing.T) {
+	e := newAPI(t)
+	p := e.seed(t, `insert into projects (name, status) values ('p', 'active')`)
+	e.seed(t, `insert into todos (title, project_id) values ('a', `+strconv.FormatInt(p, 10)+`), ('b', `+strconv.FormatInt(p, 10)+`)`)
+	rec := e.do("POST", "/api/projects/"+strconv.FormatInt(p, 10)+"/actions", `{"type":"trash"}`)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "2 open to-dos") {
+		t.Errorf("got %d %s, want 409 naming 2 open to-dos", rec.Code, rec.Body)
+	}
+}
+
+func TestUnknownAreaIs404(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/areas/999/actions", `{"type":"trash"}`, 404)
+	e.call(t, "POST", "/api/projects/999/actions", `{"type":"complete"}`, 404)
+	e.call(t, "POST", "/api/projects", `{"name":"x","area_id":999}`, 400)
+}
