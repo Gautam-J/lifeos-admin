@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/Gautam-J/lifeos-admin/internal/hook"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
@@ -17,6 +18,14 @@ import (
 // Cloudflare Access, so the signature of the link is the only check.
 func reminderHook(key []byte, svc *todos.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// One log line per refused call; never the signature or n.
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		w = ww
+		defer func() {
+			if s := ww.Status(); s >= 400 && s < 500 {
+				slog.Info("hook refused", "id", chi.URLParam(r, "id"), "action", chi.URLParam(r, "action"), "status", s)
+			}
+		}()
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
