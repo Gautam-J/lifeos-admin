@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Project, Sidebar } from './api'
-import { placeOf } from './place'
+import { groupByPlace, placeOf } from './place'
 import type { Todo } from './types'
 
 const project = (id: number, name: string, area_id: number | null = null, status = 'active'): Project => ({ id, name, area_id, status })
@@ -21,5 +21,38 @@ describe('placeOf', () => {
     expect(placeOf(todo(null, 40), sb)).toBe('Old site')
     expect(placeOf(todo(null, null), sb)).toBeNull()
     expect(placeOf(todo(1, null), undefined)).toBeNull()
+  })
+})
+
+describe('groupByPlace', () => {
+  const home: Sidebar = {
+    areas: [
+      { id: 1, name: 'A1', emoji: '', projects: [project(10, 'P10', 1), project(11, 'P11', 1)] },
+      { id: 2, name: 'A2', emoji: '', projects: [project(20, 'P20', 2)] },
+    ],
+    projects: [project(30, 'P30')],
+    other_projects: [project(40, 'Done one', null, 'done')],
+    today: 0,
+    inbox: 0,
+  }
+  const row = (id: number, area_id: number | null, project_id: number | null) => ({ id, area_id, project_id }) as Todo
+
+  it('orders groups like Home', () => {
+    const rows = [row(1, null, 30), row(2, null, 10), row(3, 2, null), row(4, null, null), row(5, 1, null), row(6, null, 10)]
+    const groups = groupByPlace(rows, home)
+    expect(groups.map((g) => g.key)).toEqual(['none', 'a:1', 'p:10', 'a:2', 'p:30'])
+    expect(groups[2]).toMatchObject({ kind: 'project', id: 10, name: 'P10' })
+    expect(groups[2].todos.map((t) => t.id)).toEqual([2, 6])
+    expect(groups[1]).toMatchObject({ kind: 'area', id: 1, name: 'A1' })
+    expect(groups[0]).toMatchObject({ kind: 'none' })
+  })
+
+  it('puts other projects last, in first-seen order', () => {
+    const groups = groupByPlace([row(1, null, 99), row(2, null, 40), row(3, 1, null)], home)
+    expect(groups.map((g) => [g.key, g.name])).toEqual([
+      ['a:1', 'A1'],
+      ['p:99', 'Project'],
+      ['p:40', 'Done one'],
+    ])
   })
 })

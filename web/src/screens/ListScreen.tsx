@@ -2,12 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ListName } from '../api'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
+import { PlaceHeader } from '../components/PlaceHeader'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
-import { listQuery, logbookQuery } from '../queries'
+import { groupByPlace } from '../place'
+import { listQuery, logbookQuery, sidebarQuery } from '../queries'
 import { KeepProvider, useKeep } from '../useAct'
 
-// Inbox, Today, Anytime, Someday, Logbook and Trash: one list of rows.
+// Inbox, Today, Anytime, Someday, Logbook and Trash: one list of rows;
+// Anytime and Someday grouped under area and project headers.
 export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming'> }) {
   const [pages, setPages] = useState(1)
   const [failed, setFailed] = useState(false)
@@ -22,6 +25,8 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     setFailed(true)
   }
   const [rows, keep] = useKeep(data, name === 'trash')
+  const { data: sidebar } = useQuery(sidebarQuery())
+  const grouped = name === 'anytime' || name === 'someday'
   return (
     <Screen
       title={LIST_TITLES[name]}
@@ -29,7 +34,25 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
       target={name === 'logbook' || name === 'trash' ? undefined : { kind: name }}
     >
       <div className="mt-5">
-        <KeepProvider value={keep}>{rows && <TodoList todos={rows} />}</KeepProvider>
+        <KeepProvider value={keep}>
+          {rows && !grouped && <TodoList todos={rows} />}
+          {/* The groups wait for the sidebar, which names them. */}
+          {rows &&
+            grouped &&
+            sidebar &&
+            groupByPlace(rows, sidebar).map((g) =>
+              g.kind === 'none' ? (
+                <TodoList key={g.key} todos={g.todos} />
+              ) : (
+                <section key={g.key} aria-label={g.name} className="mt-8 first:mt-0">
+                  <PlaceHeader kind={g.kind} id={g.id!} name={g.name!} />
+                  <div className="mt-1">
+                    <TodoList todos={g.todos} hidePlace />
+                  </div>
+                </section>
+              ),
+            )}
+        </KeepProvider>
       </div>
       {name === 'logbook' && data?.length === loaded * 100 && (
         <button
