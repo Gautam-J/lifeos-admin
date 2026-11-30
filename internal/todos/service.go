@@ -389,9 +389,11 @@ func (s *Service) Search(ctx context.Context, q string) ([]Todo, error) {
 	}
 	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
 	return collect(ctx, s.pool, todoSelect("public.todos")+`
-		where t.status in ('open', 'done') and not t.trashed and t.repeat_rule is null
+		where t.status in ('open', 'done', 'canceled') and not t.trashed and t.repeat_rule is null
 		  and (t.search @@ websearch_to_tsquery('simple', $1) or t.title ilike '%' || $2 || '%')
-		order by t.created_at desc, t.id desc limit 50`, q, like)
+		order by case t.status when 'open' then 0 when 'done' then 1 else 2 end,
+		         case when t.status = 'open' then t.created_at end desc,
+		         t.done_at desc nulls last, t.id desc limit 50`, q, like)
 }
 
 func (s *Service) AddChecklistItem(ctx context.Context, todoID int64, title string) (ChecklistItem, error) {

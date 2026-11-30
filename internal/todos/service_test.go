@@ -392,7 +392,7 @@ func TestSearchFindsNotes(t *testing.T) {
 	title := seed(t, pool, `insert into todos (title) values ('Buy SALTED nuts')`)
 	pct := seed(t, pool, `insert into todos (title) values ('save 100% of it')`)
 	done := seed(t, pool, `insert into todos (title, notes, status) values ('old', 'salt', 'done')`)
-	seed(t, pool, `insert into todos (title, notes, status) values ('no', 'salt', 'canceled')`)
+	canceled := seed(t, pool, `insert into todos (title, notes, status) values ('no', 'salt', 'canceled')`)
 	seed(t, pool, `insert into todos (title, notes, trashed) values ('gone', 'salt', true)`)
 	seed(t, pool, `insert into todos (title, notes, repeat_rule) values ('tpl', 'salt', '{"every":"week"}')`)
 	seed(t, pool, `insert into todos (title) values ('other')`)
@@ -401,7 +401,7 @@ func TestSearchFindsNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []int64{done, title, hit} // newest first; "SALTED" matches the ilike
+	want := []int64{title, hit, done, canceled} // open, done, canceled; "SALTED" matches the ilike
 	if !slices.Equal(ids(got), want) {
 		t.Errorf("salt: got %v want %v", ids(got), want)
 	}
@@ -413,6 +413,48 @@ func TestSearchFindsNotes(t *testing.T) {
 	}
 	if got, err := s.Search(ctx, "  "); err != nil || len(got) != 0 {
 		t.Errorf("blank: %v %v", got, err)
+	}
+}
+
+func TestSearchOrdersOpenDoneCanceled(t *testing.T) {
+	s, pool := newService(t)
+	a := seed(t, pool, `insert into todos (title, created_at) values ('milk a', '2026-11-01')`)
+	b := seed(t, pool, `insert into todos (title, created_at) values ('milk b', '2026-11-02')`)
+	c := seed(t, pool, `insert into todos (title, status, done_at) values ('milk c', 'done', '2026-11-03')`)
+	d := seed(t, pool, `insert into todos (title, status, done_at) values ('milk d', 'done', '2026-11-05')`)
+	e := seed(t, pool, `insert into todos (title, status, done_at) values ('milk e', 'canceled', '2026-11-04')`)
+	seed(t, pool, `insert into todos (title, trashed) values ('milk gone', true)`)
+	seed(t, pool, `insert into todos (title, repeat_rule) values ('milk tpl', '{"every":"week"}')`)
+
+	got, err := s.Search(context.Background(), "milk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{b, a, d, c, e}; !slices.Equal(ids(got), want) {
+		t.Errorf("got %v want %v", ids(got), want)
+	}
+}
+
+func TestSearchLimitFillsWithOpenFirst(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `insert into todos (title) select 'milk ' || i from generate_series(1, 50) i`); err != nil {
+		t.Fatal(err)
+	}
+	// Newest of all, yet it must lose to the 50 open ones.
+	seed(t, pool, `insert into todos (title, status, done_at, created_at) values ('milk done', 'done', now(), now() + interval '1 day')`)
+
+	got, err := s.Search(ctx, "milk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 50 {
+		t.Fatalf("got %d rows", len(got))
+	}
+	for _, td := range got {
+		if td.Status != "open" {
+			t.Fatalf("to-do %d is %s, want open", td.ID, td.Status)
+		}
 	}
 }
 
