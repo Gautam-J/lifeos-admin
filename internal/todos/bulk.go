@@ -14,6 +14,9 @@ func (s *Service) Bulk(ctx context.Context, ids []int64, a Action) ([]Todo, erro
 	if len(ids) == 0 || len(ids) > maxBulk {
 		return nil, invalid("bulk takes 1 to %d ids, got %d", maxBulk, len(ids))
 	}
+	if a.Type == "title" || a.Type == "notes" { // one text for many to-dos is a mistake, not an action
+		return nil, invalid("%s is not a bulk action", a.Type)
+	}
 	sorted := slices.Sorted(slices.Values(ids))
 	if sorted[0] <= 0 {
 		return nil, invalid("id %d", sorted[0])

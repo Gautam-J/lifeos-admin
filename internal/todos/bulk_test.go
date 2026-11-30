@@ -132,3 +132,20 @@ func TestBulkRefusesTemplates(t *testing.T) {
 		t.Errorf("trashed = %v (%v), want none", trashed, err)
 	}
 }
+
+func TestBulkRefusesTitleAndNotes(t *testing.T) {
+	s, _ := newService(t)
+	in := three(t, s)
+	v := "same"
+	for _, typ := range []string{"title", "notes"} {
+		if _, err := s.Bulk(context.Background(), in, Action{Type: typ, Value: &v}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: err = %v, want ErrInvalid", typ, err)
+		}
+	}
+	got, _ := s.List(context.Background(), "inbox", 0)
+	for _, td := range got {
+		if td.Title == v || td.Notes == v {
+			t.Errorf("%d changed: %+v", td.ID, td)
+		}
+	}
+}
