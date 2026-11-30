@@ -36,7 +36,8 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 | Wants to read / watch X | `media`: status `wishlist` (only if no row) | none |
 | Wants to watch X when it comes out on a date | `media`: `wishlist`, with `attrs` `release_on` and `platform`; plus a todo "Watch X on <platform>" due that date, area `🍿 Entertainment` | none |
 | Did a habit (cold shower, gym, meditation …) | `habit_logs` row for that day | Log line |
-| Needs to do X / "todo: X" (maybe by a date) | `todos`: one row, status `open` (R3) | none: todos never go in the journal |
+| Needs to do X / "todo: X" (maybe by a date) | `todos`: one row, status `open`, with its `list` (R3) | none: todos never go in the journal |
+| "Remind me to X at <time> on <date>" | `todos`: one row with `remind_at`, `start_on`, `list` `anytime` (R3 step 9) | none |
 | Finished a task that is an **open todo** | `todos`: that row becomes `done`, `done_at` (R3) | Log line |
 | Did anything else (work, a fix, a review, wrote X, a chat, a feeling) | none: never a new `done` todo | Log line only |
 | Rode to / visited a place | `places`: status `visited`, `ride_on`, `km_one_way` (first visit only; a re-visit changes no row) | Log line, linked to the place's Wiki page if one exists |
@@ -52,6 +53,7 @@ Gautam says what happened or what is to happen. You log **all** of it, in **ever
 | An idea | none | Work ideas → **Work log**. Other ideas → **Projects**. Unclear → **Inbox** |
 | A week's review | none | Journal page under the month (title `Week NN review (YYYY-MM-DD to YYYY-MM-DD)`) |
 | A question about his past | read only (Read recipes) | `list_documents` search, `fetch` the day page |
+| "What's on today?", "what's in my inbox / upcoming / anytime / someday?", "what did I finish?" | read only: `v_today`, `v_inbox`, `v_upcoming`, `v_anytime`, `v_someday`, `v_logbook` (Read recipes) | none |
 
 ## Ask rules
 
@@ -92,7 +94,8 @@ Every table also has: `id` (bigint, identity), `created_at`, `updated_at` (autom
 | Table | Columns that matter | Values and notes |
 |---|---|---|
 | `media` | kind, title, creators[], genres[], language, status, rating, my_rating, started_on, finished_on, format, priority, url, one_liner, outline_url | kind: `book` `movie` `series` `game` `article` `podcast` `video` `tweet`. status: `wishlist` `in_progress` `done` `dropped`. `my_rating` out of 5. `outline_url` = its Library page |
-| `todos` | title, notes, status, due_on, done_at, area_id → `areas`, project_id → `projects`, heading, tags[], checklist (jsonb), trashed | status: `open` `done` `canceled` (default `open`). Leave `trashed` false |
+| `todos` | title, notes, status, list, start_on, due_on, remind_at, done_at, area_id → `areas`, project_id → `projects`, heading, tags[], trashed | status: `open` `done` `canceled` (default `open`). `list`: `inbox` (default) `anytime` `someday`. **One link:** `project_id` or `area_id`, never both (a to-do in a project gets its area through `projects.area_id`). `remind_at` is a timestamp with `+05:30`; the LifeOS app sends the reminder, you only set it. Leave `trashed` false. Also `sort_order`, `notified_at`, `repeat_rule` (set by the app): never write them. There is no `checklist` column |
+| `checklist_items` | todo_id → `todos`, title, done, done_at, sort_order | The checklist of a to-do, one row per item. `sort_order` is required (1, 2, 3 …). This table has no `source` or `attrs` |
 | `areas` | name, emoji | 17 life areas (names start with an emoji, e.g. `🏍️ Bike`, `💪 Health`, `🟣 BFHL`). Match by the words, not the emoji |
 | `projects` | name, area_id, status, notes, started_on, completed_on, outline_url | status: `active` `done` `canceled` `someday` |
 | `habits` | name (unique), active | e.g. `cold shower`, `gym`, `Workout`, `Meditate`, `Wake Up Early`, `Read Book`, `Chess`. An inactive habit can still be logged |
@@ -103,7 +106,9 @@ Every table also has: `id` (bigint, identity), `created_at`, `updated_at` (autom
 | `people` | name, aliases[], kind, notes, outline_url | Authors, creators and work contacts. Do not add companions from the journal |
 | `courses`, `subscriptions` | (college courses; paid subscriptions) | Write only when asked |
 
-The phone Shortcut inserts into `todos` (title only) and `habit_logs` with `source = 'shortcut'`. Treat those rows like any other.
+The phone Shortcut inserts into `todos` (title only: so `list` is `inbox`) and `habit_logs` with `source = 'shortcut'`. Treat those rows like any other.
+
+**List views** (schema `public`, same columns as `todos`; "today" is the IST date; repeat templates never show): `v_inbox` (list `inbox`), `v_today` (start or due date today or earlier), `v_upcoming` (start or due date after today), `v_anytime` (list `anytime`, not waiting for a start date), `v_someday` (list `someday`), `v_logbook` (done and canceled, newest first). They hold open, untrashed to-dos, except `v_logbook`. A to-do's area is `coalesce(t.area_id, p.area_id)` with `left join projects p on p.id = t.project_id`.
 
 ## Outline: the wiki
 
@@ -160,16 +165,28 @@ on conflict (habit_id, logged_on) do nothing;
 1. **One "todo:" = one row**, even when it names two steps. Lines under it go in `notes`.
 2. **Title:** a short action in his words, without "todo:" ("Ask Kashvi and the interns how they made the PPT"). Two steps → the title names the first. A question ("…, useful?") → "Check whether …". When his text is longer than the title, put all of it, word for word, in `notes`. A URL that goes with it goes on the last line of `notes`.
 3. **Due date:** a date phrase moves to `due_on` and out of the title. "by 4 Dec" → `2026-12-04`. "before dec 1" → `2026-11-30`.
-4. **Project:** when the todo is about an active `projects` row, set `project_id` and `area_id` = that project's area (the project's area wins over the topic's). `lifeos` (id 36) covers: Supabase, Outline, Grafana, the data imports into them, Things 3 reminders and repeats, habits and health data in LifeOS (merging habits, Apple medications), and the agents that use LifeOS (Claude Duet, llm-wiki). Not LifeOS: an export from another service (e.g. LinkedIn data).
-5. **Area, no project:** pick by meaning (a BFHL work task → `🟣 BFHL`; a film → `🍿 Entertainment`). No area fits, or two fit equally → NULL.
+4. **Project:** when the todo is about an active `projects` row, set `project_id` and leave `area_id` NULL (one link: the area comes through the project, and the project's area wins over the topic's). `lifeos` (id 36) covers: Supabase, Outline, Grafana, the data imports into them, Things 3 reminders and repeats, habits and health data in LifeOS (merging habits, Apple medications), and the agents that use LifeOS (Claude Duet, llm-wiki). Not LifeOS: an export from another service (e.g. LinkedIn data).
+5. **Area, no project:** set `area_id` only. Pick by meaning (a BFHL work task → `🟣 BFHL`; a film → `🍿 Entertainment`). No area fits, or two fit equally → NULL.
 6. **Duplicates:** the same task already open → no insert. A related but different open todo (same project, a key word in common) → insert, and name it in the reply.
 7. **Quoting:** put his free text in dollar quotes (`$t$…$t$`), so an apostrophe cannot break the SQL.
+8. **List:** set `list` on every insert. He names a date, an area or a project → `'anytime'`. No date, no area, no project → `'inbox'`. "Someday", "later", "maybe one day" → `'someday'`, with `start_on` and `due_on` NULL (a project or area may still be set).
+9. **Reminder:** "remind me to X at 9am on 1 Jan" → title = the action ("Pay rent"), `remind_at` = that IST time (`'2027-01-01 09:00+05:30'`), `start_on` = that IST date, `list` = `'anytime'`, `due_on` NULL. A time with no "remind" ("call him tomorrow 6pm") sets no `remind_at`: the time stays in `notes` with his full text.
+10. **Checklist:** only when he lists items as a checklist or sub-steps to tick. Insert the todo, then one `checklist_items` row per item (`todo_id`, `title`, `sort_order` 1, 2, 3 …). Never put a checklist in `todos`.
 ```sql
 select id, name, area_id from projects where status = 'active';
 select id, name from areas;
 select id, title from todos where status = 'open' and not trashed and (title ilike '%lint%' or notes ilike '%lint%');
-insert into todos (title, notes, due_on, project_id, area_id, source)
-values ('Add scheduled runs for linting Supabase and Outline', null, null, 36, 4, 'agent') returning id;
+-- In a project: project_id only, area_id NULL. list 'anytime' (it has a project).
+insert into todos (title, notes, due_on, project_id, area_id, list, source)
+values ('Add scheduled runs for linting Supabase and Outline', null, null, 36, null, 'anytime', 'agent') returning id;
+-- Date, area only (call the landlord tomorrow 6pm, home → 🏠 Home id 16):
+insert into todos (title, notes, due_on, area_id, list, source)
+values ('Call landlord', $t$call landlord tomorrow 6pm, home$t$, '2026-12-01', 16, 'anytime', 'agent') returning id;
+-- Reminder (no link fits):
+insert into todos (title, start_on, remind_at, list, source)
+values ('Pay rent', '2027-01-01', '2027-01-01 09:00+05:30', 'anytime', 'agent') returning id;
+-- Checklist items of a todo (id from returning):
+insert into checklist_items (todo_id, title, sort_order) values (<todo id>, 'Passport', 1), (<todo id>, 'Tickets', 2);
 ```
 **R3b. Close a todo.** Only an open row whose exact task he says he did ("done", or a past-tense message that describes that task, e.g. "spent the day exporting my data into Notion" closes "Export digital data … into Notion"). A broad todo that the work is only part of stays open. Never insert a `done` row for something he did: that is a Log line only.
 ```sql
@@ -193,7 +210,8 @@ insert into bookmarks (url, note, status, saved_at, source)
 values ('https://x.com/grok/status/2126213620950335719?a=cjuOkzxaat38e6HRO9A&s=46', 'todo: export linkedin data before dec 1',
         'unread', '2026-11-28 13:30+05:30', 'agent') returning id;
 -- The note starts with "todo:", so also R3: title 'Export LinkedIn data', due_on '2026-11-30',
---   notes = his text, then the URL on the last line; no project (not LifeOS); area NULL (no single area fits).
+--   notes = his text, then the URL on the last line; no project (not LifeOS); area NULL (no single area fits);
+--   list 'anytime' (it has a date).
 -- Quote: match on lower(text).
 ```
 
@@ -235,6 +253,8 @@ select title, started_on from media where status = 'in_progress' order by starte
 select h.name, count(*) from habit_logs l join habits h on h.id = l.habit_id
  where l.logged_on >= date_trunc('week', now() at time zone 'Asia/Kolkata')::date group by 1;          -- habits this week
 select title, due_on from todos where status = 'open' and not trashed and due_on <= current_date + 7 order by due_on;
+select id, title, start_on, due_on, remind_at from v_today;                                              -- what's on today (v_inbox, v_upcoming, v_anytime, v_someday alike)
+select id, title, done_at from v_logbook limit 20;                                                       -- what I finished lately
 select name, ride_on, km_one_way from places where status = 'visited' order by ride_on desc nulls last limit 5;
 ```
 For "what did I do on …": find the day page as in R6 step 1, then `fetch` it. For "when did I …": `list_documents` with a search query.
@@ -265,7 +285,11 @@ For "what did I do on …": find the day page as in R6 step 1, then `fetch` it. 
 | Copying "felt proud" into `## Good things` | Keep it in the Log line; sections only when he names them |
 | Refusing a pasted API key, or putting it in the journal | Vault (R8); reply with the names only |
 | The todo title is the whole long message, or keeps "before dec 1" | Short title, full text in `notes`, date in `due_on` |
-| A todo about LifeOS work with no project | `project_id` 36, `area_id` = the project's area |
+| A todo about LifeOS work with no project | `project_id` 36, `area_id` NULL (one link: the area comes through the project) |
+| Setting both `project_id` and `area_id` | Project → `project_id` only. No project → `area_id` only |
+| A todo with no `list`, or a dated one left in `inbox` | `anytime` when it has a date, area or project; `inbox` when none; `someday` for "later" |
+| "Remind me at 9am" with only `due_on` | `remind_at` (IST, `+05:30`) and `start_on` that day |
+| A `checklist` column on `todos` | It is gone: rows in `checklist_items` |
 
 ## Worked example
 
