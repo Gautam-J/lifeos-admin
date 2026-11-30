@@ -13,7 +13,8 @@ const item = 'flex h-11 items-center gap-2 rounded-full px-3 text-[17px] font-se
 // The bar of selection mode (r2/14): When · Move · Delete · …, over the
 // selected rows of the screen. Hidden while nothing is selected. Every action
 // ends selection mode; When when its sheet closes, as a day or a reminder
-// keeps that sheet open (the card's rule).
+// keeps that sheet open (the card's rule). Closing Move or Deadline without
+// a pick keeps the selection.
 export function BulkBar() {
   const sel = useScreenSelection()
   const keep = useScreenKeep()
@@ -67,8 +68,8 @@ export function BulkBar() {
         </div>
       )}
       <WhenSheet open={sheet?.kind === 'when'} onClose={close} onPick={pick} />
-      <MoveSheet open={sheet?.kind === 'move'} onClose={close} onPick={pick} />
-      <DeadlineSheet open={sheet?.kind === 'deadline'} onClose={close} onPick={pick} />
+      <MoveSheet open={sheet?.kind === 'move'} onClose={() => setSheet(null)} onPick={pick} />
+      <DeadlineSheet open={sheet?.kind === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
     </>
   )
 }

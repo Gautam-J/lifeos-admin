@@ -124,3 +124,18 @@ test('a drag in selection mode changes nothing', async ({ page, request }) => {
   await expect(mine).toContainText([b, a])
   expect(reorders).toBe(0)
 })
+
+test('closing Move or Deadline without a pick keeps the selection', async ({ page, request }) => {
+  const title = unique('bulk dismiss')
+  await insert(request, { title })
+  await page.goto('/inbox')
+  await select(page, title)
+  await bar(page).getByRole('button', { name: 'Move' }).click()
+  await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog', { name: 'Move' })).toBeHidden()
+  await more(page, 'Deadline…')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Deadline' })).toBeHidden()
+  await expect(selecting(page)).toBeVisible()
+  await expect(row(page, title)).toHaveAttribute('aria-pressed', 'true')
+})
