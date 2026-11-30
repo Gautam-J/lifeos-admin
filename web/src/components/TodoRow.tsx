@@ -18,7 +18,8 @@ import { TodoCheckbox } from './TodoCheckbox'
 // Today), the title on one line with its small icons, the deadline on the
 // right, and its project or area under it unless hidePlace (the screen or a
 // header names it). badge: Upcoming's date before the title ("13/12").
-// In selection mode a tap selects the row, and its circle shows on the right.
+// In selection mode a tap anywhere on the row (the checkbox too) selects it,
+// and its circle shows on the right.
 export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePlace?: boolean; badge?: string; onOpen(): void }) {
   const act = useAct()
   const sel = useScreenSelection()
@@ -32,14 +33,23 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
   const star = listOf(todo, today) === 'today' && path !== '/today'
   const deadline = todo.due_on && deadlineText(todo.due_on, today)
   return (
-    <div className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-[#23396f]' : ''}`}>
-      <TodoCheckbox todo={todo} />
+    <div
+      onClick={selecting ? () => sel.toggle(todo.id) : undefined}
+      className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-[#23396f]' : ''}`}
+    >
+      {selecting ? (
+        <span inert className="pointer-events-none contents">
+          <TodoCheckbox todo={todo} />
+        </span>
+      ) : (
+        <TodoCheckbox todo={todo} />
+      )}
       <button
         type="button"
         data-todo={todo.id}
         aria-pressed={selecting ? selected : undefined}
-        onClick={selecting ? () => sel.toggle(todo.id) : onOpen}
-        className={`flex min-w-0 flex-1 items-center gap-2 py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
+        onClick={selecting ? undefined : onOpen} // in selection mode the row's click selects
+        className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
       >
         {badge && <span className="shrink-0 rounded-[6px] bg-[#2a2c31] px-1.5 text-[15px] leading-6 text-[#9a9ca3] tabular-nums">{badge}</span>}
         <span className="min-w-0 flex-1">

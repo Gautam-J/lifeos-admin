@@ -139,3 +139,17 @@ test('closing Move or Deadline without a pick keeps the selection', async ({ pag
   await expect(selecting(page)).toBeVisible()
   await expect(row(page, title)).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('in selection mode the whole row selects, the checkbox too, and nothing ticks', async ({ page, request }) => {
+  const title = unique('bulk tap')
+  await insert(request, { title })
+  await page.goto('/inbox')
+  const box = (await row(page, title).boundingBox())!
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  await select(page)
+  const check = page.locator('.drag-row', { hasText: title }).locator('[role=checkbox]')
+  const c = (await check.boundingBox())!
+  await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2)
+  await expect(row(page, title)).toHaveAttribute('aria-pressed', 'true')
+  await expect(check).toHaveAttribute('aria-checked', 'false')
+})
