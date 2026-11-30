@@ -30,17 +30,17 @@ import (
 )
 
 // seed is made-up data, relative to today in IST, so each list has rows, and
-// one weekly repeat template. Area names carry
-// their emoji, as on the live database before 00010 (the emoji column is gone). Errands has two
+// one weekly repeat template. Area names are plain, as on the live database
+// since 00010 (the emoji now live in the icon column). Errands has two
 // projects, so Home can drag one above the other. Positions in name order, as 00005 gives
 // the live rows: a new area or project goes after them.
 const seed = `
 with d as (select (now() at time zone 'Asia/Kolkata')::date as today),
-a as (insert into areas (name, sort_order) values ('🛒 Errands', 1), ('💼 Work', 2) returning id, name),
+a as (insert into areas (name, sort_order) values ('Errands', 1), ('Work', 2) returning id, name),
 p as (insert into projects (name, area_id, status, sort_order) values
-	('Garden', (select id from a where name = '🛒 Errands'), 'active', 2),
-	('Compost', (select id from a where name = '🛒 Errands'), 'active', 1),
-	('Launch site', (select id from a where name = '💼 Work'), 'active', 1),
+	('Garden', (select id from a where name = 'Errands'), 'active', 2),
+	('Compost', (select id from a where name = 'Errands'), 'active', 1),
+	('Launch site', (select id from a where name = 'Work'), 'active', 1),
 	('Learn Spanish', null, 'active', 1) returning id, name)
 insert into todos (title, notes, list, status, area_id, project_id, start_on, remind_at, done_at)
 select v.title, v.notes, v.list, v.status, (select id from a where name = v.area), (select id from p where name = v.project),
@@ -48,18 +48,18 @@ select v.title, v.notes, v.list, v.status, (select id from a where name = v.area
 from d, (values
 	('Call the plumber', null, 'inbox', 'open', null, null, null::int, null::interval, null::timestamptz),
 	('Buy stamps', null, 'inbox', 'open', null, null, null, null, null),
-	('Pay electricity bill', null, 'anytime', 'open', '🛒 Errands', null, 0, interval '18 hours', null),
+	('Pay electricity bill', null, 'anytime', 'open', 'Errands', null, 0, interval '18 hours', null),
 	('Draft the agenda', 'Three points, ten minutes each', 'anytime', 'open', null, 'Launch site', 0, null, null),
 	('Water the plants', null, 'anytime', 'open', null, 'Garden', 1, interval '5 hours', null),
-	('Renew passport', null, 'anytime', 'open', '🛒 Errands', null, 2, null, null),
+	('Renew passport', null, 'anytime', 'open', 'Errands', null, 2, null, null),
 	('Read a chapter', null, 'anytime', 'open', null, 'Learn Spanish', null, null, null),
 	('Learn the guitar', null, 'someday', 'open', null, null, null, null, null),
-	('Book flights', null, 'anytime', 'done', '💼 Work', null, null, null, now())
+	('Book flights', null, 'anytime', 'done', 'Work', null, null, null, now())
 ) as v(title, notes, list, status, area, project, days, remind, done_at);
 -- A weekly repeat template, its next copy in 4 days at 07:30.
 with d as (select (now() at time zone 'Asia/Kolkata')::date + 4 as next),
 t as (insert into todos (title, list, area_id, repeat_rule)
-	select 'Take out the bins', 'anytime', id, '{}' from areas where name = '🛒 Errands' returning id)
+	select 'Take out the bins', 'anytime', id, '{}' from areas where name = 'Errands' returning id)
 insert into recurrences (todo_id, unit, every, weekdays, anchor_on, next_on, remind_time)
 select t.id, 'week', 1, array[extract(dow from d.next)::smallint], d.next, d.next, '07:30' from t, d`
 

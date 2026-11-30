@@ -68,28 +68,28 @@ test('create, rename, complete and delete an area and a project', async ({ page 
   await page.locator('button[data-todo]', { hasText: 'Buy stamps' }).click()
   await page.locator('[data-card][aria-label="To-do: Buy stamps"]').getByRole('button', { name: 'Move' }).click()
   const move = page.getByRole('dialog', { name: 'Move' })
-  await expect(move.getByRole('button', { name: '💼 Work' })).toBeVisible()
+  await expect(move.getByRole('button', { name: 'Work' })).toBeVisible()
   await expect(move.getByRole('button', { name: renamed })).toHaveCount(0)
 })
 
 test('an area with a project is not deleted', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '🛒 Errands' }).click()
+  await page.getByRole('link', { name: 'Errands' }).click()
   await menu(page, 'Delete Area')
   await page.getByRole('dialog', { name: 'Delete Area' }).getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText(/2 active projects/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: '🛒 Errands' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Errands' })).toBeVisible()
   await page.goto('/')
-  await expect(page.getByRole('link', { name: '🛒 Errands' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Errands' })).toBeVisible()
 })
 
 test('Move… puts a project in another area', async ({ page }) => {
   const p = unique('Shelf')
   await newPlace(page, 'Project', p)
   await menu(page, 'Move…')
-  await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: '💼 Work' }).click()
+  await page.getByRole('dialog', { name: 'Move' }).getByRole('button', { name: 'Work' }).click()
   await page.goto('/')
-  await expect(page.locator('section[aria-label="💼 Work"]').getByRole('link', { name: p })).toBeVisible()
+  await expect(page.locator('section[aria-label="Work"]').getByRole('link', { name: p })).toBeVisible()
 })
 
 test('a refused new area shows the server\'s reason', async ({ page }) => {

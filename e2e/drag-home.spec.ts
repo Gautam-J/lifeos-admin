@@ -9,21 +9,21 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 
 test('an area drags above another, with its projects', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(() => areas(page)).toEqual(['🛒 Errands', '💼 Work'])
+  await expect.poll(() => areas(page)).toEqual(['Errands', 'Work'])
 
   const save = saved(page)
-  await mouseDrag(page, region(page, '💼 Work').getByRole('link', { name: '💼 Work' }), region(page, '🛒 Errands').getByRole('link', { name: '🛒 Errands' }))
-  await expect.poll(() => areas(page)).toEqual(['💼 Work', '🛒 Errands'])
+  await mouseDrag(page, region(page, 'Work').getByRole('link', { name: 'Work' }), region(page, 'Errands').getByRole('link', { name: 'Errands' }))
+  await expect.poll(() => areas(page)).toEqual(['Work', 'Errands'])
   await expect(page).toHaveURL(/\/$/) // the drop does not open the area
   await save
   await page.reload()
-  await expect.poll(() => areas(page)).toEqual(['💼 Work', '🛒 Errands'])
-  expect(await projects(region(page, '💼 Work'))).toEqual(['Launch site'])
+  await expect.poll(() => areas(page)).toEqual(['Work', 'Errands'])
+  expect(await projects(region(page, 'Work'))).toEqual(['Launch site'])
 })
 
 test('a project drags above its sibling in the same area', async ({ page }) => {
   await page.goto('/')
-  const errands = region(page, '🛒 Errands')
+  const errands = region(page, 'Errands')
   await expect.poll(() => projects(errands)).toEqual(['Compost', 'Garden'])
 
   const save = saved(page)
@@ -39,7 +39,7 @@ test('a project does not drop into another area', async ({ page, request }) => {
   let reorders = 0
   page.on('request', (r) => r.url().endsWith('/api/reorder') && reorders++)
   await page.goto('/')
-  const [errands, work] = [region(page, '🛒 Errands'), region(page, '💼 Work')]
+  const [errands, work] = [region(page, 'Errands'), region(page, 'Work')]
   await expect(errands.getByRole('link', { name: 'Garden' })).toBeVisible()
   const before = await projects(errands)
 
@@ -50,12 +50,12 @@ test('a project does not drop into another area', async ({ page, request }) => {
   expect(reorders).toBe(0)
   const sidebar = await (await request.get('/api/sidebar')).json()
   const area = sidebar.areas.find((a: { projects: { name: string }[] }) => a.projects.some((p) => p.name === 'Garden'))
-  expect(area.name).toBe('🛒 Errands')
+  expect(area.name).toBe('Errands')
 })
 
 test('a long press drags a project, and does not open it', async ({ page }) => {
   await page.goto('/')
-  const errands = region(page, '🛒 Errands')
+  const errands = region(page, 'Errands')
   await expect(errands.getByRole('link', { name: 'Garden' })).toBeVisible()
   const [first, second] = await projects(errands)
 
