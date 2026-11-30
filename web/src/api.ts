@@ -68,3 +68,5 @@ export const addChecklistItem = async (todoId: number, title: string) =>
 export const setChecklistItem = async (id: number, patch: { title?: string; done?: boolean }) =>
   (await call<{ item: ChecklistItem }>('PATCH', `/api/checklist/${id}`, patch)).item
 export const deleteChecklistItem = (id: number) => call<void>('DELETE', `/api/checklist/${id}`)
+export type ReorderKind = 'todos' | 'today' | 'checklist' | 'areas' | 'projects'
+export const reorder = (kind: ReorderKind, ids: number[]) => call<void>('POST', '/api/reorder', { kind, ids })

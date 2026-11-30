@@ -286,3 +286,23 @@ func TestUnexpectedErrorIs500WithoutDetail(t *testing.T) {
 		t.Errorf("got %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestReorderRoute(t *testing.T) {
+	e := newAPI(t)
+	a := e.seed(t, `insert into todos (title, sort_order) values ('A', 1)`)
+	b := e.seed(t, `insert into todos (title, sort_order) values ('B', 2)`)
+	body := `{"kind":"todos","ids":[` + strconv.FormatInt(b, 10) + `,` + strconv.FormatInt(a, 10) + `]}`
+	e.call(t, "POST", "/api/reorder", body, 204)
+	out := e.call(t, "GET", "/api/lists/inbox", "", 200)
+	got := unmarshal[[]todos.Todo](t, out["todos"])
+	if len(got) != 2 || got[0].ID != b || got[1].ID != a {
+		t.Errorf("inbox = %+v, want B then A", got)
+	}
+	e.call(t, "POST", "/api/reorder", `{"kind":"todos","ids":[9999]}`, 404)
+}
+
+func TestReorderBadKindIs400(t *testing.T) {
+	e := newAPI(t)
+	e.call(t, "POST", "/api/reorder", `{"kind":"nope","ids":[1]}`, 400)
+	e.call(t, "POST", "/api/reorder", `{"kind":"todos","ids":[]}`, 400)
+}

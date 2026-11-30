@@ -28,6 +28,7 @@ func (a *api) routes(r chi.Router) {
 	r.Get("/api/areas/{id}", a.area)
 	r.Get("/api/projects/{id}", a.project)
 	r.Get("/api/search", a.search)
+	r.Post("/api/reorder", a.reorder)
 	r.Post("/api/todos", a.create)
 	r.Get("/api/todos/{id}", a.get)
 	r.Post("/api/todos/{id}/actions", a.act)
@@ -262,6 +263,21 @@ func (a *api) deleteItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.todos.DeleteChecklistItem(r.Context(), id); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) reorder(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Kind string  `json:"kind"`
+		IDs  []int64 `json:"ids"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := a.todos.Reorder(r.Context(), body.Kind, body.IDs); err != nil {
 		fail(w, err)
 		return
 	}
