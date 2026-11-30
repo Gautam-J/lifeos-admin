@@ -32,6 +32,7 @@ test('a day keeps the sheet open', async ({ page, request }) => {
   await expect(when).toBeHidden()
   await expect(card.getByLabel('When: Tomorrow, reminder 09:00', { exact: true })).toBeVisible()
 
+  await page.goto('/upcoming') // scheduled, it left the Inbox
   await page.reload()
   await page.getByRole('button', { name: title }).click()
   await expect(page.getByLabel('When: Tomorrow, reminder 09:00', { exact: true })).toBeVisible()
