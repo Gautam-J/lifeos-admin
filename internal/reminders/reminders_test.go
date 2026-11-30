@@ -113,6 +113,51 @@ func TestTickSendsDue(t *testing.T) {
 	}
 }
 
+func remindAt(t *testing.T, admin *pgxpool.Pool, id int64) *time.Time {
+	t.Helper()
+	var at *time.Time
+	if err := admin.QueryRow(context.Background(), `select remind_at from todos where id = $1`, id).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+// The send keeps notified_at and drops the time; the sender sees the same
+// notified time that was written.
+func TestTickClearsRemindAt(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	id := seed(t, admin, "Call mum", now.Add(-time.Minute), "")
+	s := &fakeSender{}
+
+	if sent, _, err := reminders.Tick(context.Background(), app, s, now); err != nil || sent != 1 {
+		t.Fatalf("Tick = %d, %v; want 1, nil", sent, err)
+	}
+	if at := remindAt(t, admin, id); at != nil {
+		t.Errorf("remind_at = %v, want null", at)
+	}
+	if at := notified(t, admin, id); at == nil || !at.Equal(now) {
+		t.Errorf("notified_at = %v, want %v", at, now)
+	}
+	if len(s.sent) != 1 || !s.sent[0].Notified.Equal(now) {
+		t.Errorf("sent = %+v, want Notified %v", s.sent, now)
+	}
+}
+
+func TestTickTooLateClearsRemindAt(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	id := seed(t, admin, "Missed", now.Add(-13*time.Hour), "")
+
+	if _, skipped, err := reminders.Tick(context.Background(), app, &fakeSender{}, now); err != nil || skipped != 1 {
+		t.Fatalf("Tick skipped %d, %v; want 1, nil", skipped, err)
+	}
+	if at := remindAt(t, admin, id); at != nil {
+		t.Errorf("remind_at = %v, want null", at)
+	}
+	if at := notified(t, admin, id); at == nil || !at.Equal(now) {
+		t.Errorf("notified_at = %v, want %v", at, now)
+	}
+}
+
 func TestTickRetriesFailedSend(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	id := seed(t, admin, "Pills", now.Add(-time.Minute), "")
@@ -299,6 +344,9 @@ func TestTickRecordsSentRowsWhenTransactionFails(t *testing.T) {
 	}
 	if at := notified(t, admin, first); at == nil || !at.Equal(now) {
 		t.Errorf("notified_at = %v, want %v (recorded after the failure)", at, now)
+	}
+	if at := remindAt(t, admin, first); at != nil {
+		t.Errorf("remind_at = %v, want null (cleared by recordSent)", at)
 	}
 }
 

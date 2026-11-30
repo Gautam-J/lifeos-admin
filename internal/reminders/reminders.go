@@ -15,6 +15,8 @@ type Reminder struct {
 	ID       int64
 	Title    string
 	RemindAt time.Time
+	// Notified is the time Tick writes to notified_at for this send.
+	Notified time.Time
 }
 
 // Sender delivers one reminder. It returns nil only when the server took it.
@@ -84,6 +86,7 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 		if ctx.Err() != nil || !time.Now().Before(deadline) {
 			break
 		}
+		r.Notified = now
 		late := now.Sub(r.RemindAt)
 		if late > maxLate {
 			slog.Warn("reminders: too late, marked without sending", "id", r.ID, "minutes_late", int(late.Minutes()))
@@ -101,7 +104,7 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 			sentIDs = append(sentIDs, r.ID)
 		}
 		updateCtx, cancel := context.WithTimeout(base, sendTimeout)
-		_, err := tx.Exec(updateCtx, `update todos set notified_at = $1 where id = $2`, now, r.ID)
+		_, err := tx.Exec(updateCtx, `update todos set notified_at = $1, remind_at = null where id = $2`, now, r.ID)
 		cancel()
 		if err != nil {
 			return sent, skipped, err
@@ -118,7 +121,7 @@ func Tick(ctx context.Context, pool *pgxpool.Pool, s Sender, now time.Time) (sen
 func recordSent(base context.Context, pool *pgxpool.Pool, ids []int64, now time.Time) {
 	ctx, cancel := context.WithTimeout(base, cleanupTimeout)
 	defer cancel()
-	tag, err := pool.Exec(ctx, `update todos set notified_at = $1 where id = any($2) and notified_at is null`, now, ids)
+	tag, err := pool.Exec(ctx, `update todos set notified_at = $1, remind_at = null where id = any($2) and notified_at is null`, now, ids)
 	if err != nil {
 		slog.Error("reminders: could not record sent reminders; they may be sent again", "ids", ids, "err", err)
 		return
