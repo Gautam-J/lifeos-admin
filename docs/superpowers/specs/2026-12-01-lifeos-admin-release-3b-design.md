@@ -180,7 +180,7 @@ dark. Gautam sent the same palette as an image on 1 Dec.
   | ♟️ | Chess (area), 1500 Elo (project) | `crown` | purple |
   | 🍿 | Entertainment | `popcorn` | red |
   | 🎸 | Guitar | `guitar` | orange |
-  | 🏍️ | Bike | `bike` | red |
+  | 🏍️ | Bike | `motorbike` | red |
   | 🏠 | Home | `house` | aqua |
   | 👨‍💻 | Personal | `user` | blue |
   | 💪 | Health | `heart-pulse` | red |
