@@ -153,7 +153,7 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 		if cur.Status != "active" { // a done or canceled project keeps its completed_on
 			return Project{}, invalid("the project is %s", cur.Status)
 		}
-		if _, err = tx.Exec(ctx, `update public.todos set status = 'done', done_at = $2 where project_id = $1 and status = 'open'`, id, s.now().UTC()); err != nil {
+		if _, err = tx.Exec(ctx, `update public.todos set status = 'done', done_at = $2 where project_id = $1 and status = 'open' and not trashed`, id, s.now().UTC()); err != nil {
 			return Project{}, err
 		}
 		out, err = scanProject(tx.QueryRow(ctx, `update public.projects set status = 'done', completed_on = $2::text::date

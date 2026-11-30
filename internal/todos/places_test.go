@@ -260,3 +260,18 @@ func TestCompleteOnlyActiveProject(t *testing.T) {
 		}
 	}
 }
+
+func TestCompleteLeavesTrashedTodos(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	p := seed(t, pool, `insert into projects (name, status) values ('p', 'active')`)
+	trashed := seed(t, pool, `insert into todos (title, project_id, trashed) values ('in trash', $1, true)`, p)
+	if _, err := s.ActProject(ctx, p, PlaceAction{Type: "complete"}); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	pool.QueryRow(ctx, `select status from todos where id = $1`, trashed).Scan(&status)
+	if status != "open" {
+		t.Errorf("trashed to-do is %s, want open", status)
+	}
+}
