@@ -1,5 +1,5 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query'
-import { Bell, File, Flag, List } from 'lucide-react'
+import { Bell, File, Flag, List, RotateCw } from 'lucide-react'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { deadlineText, listOf, todayIST } from '../dates'
@@ -10,6 +10,7 @@ import type { Todo } from '../types'
 import { useAct, useScreenKeep } from '../useAct'
 import { useReorder } from '../useReorder'
 import { ListIcon } from './ListIcon'
+import { RepeatIcon } from './RepeatLine'
 import { SortableList, type Drag } from './Sortable'
 import { TodoCard } from './TodoCard'
 import { TodoCheckbox } from './TodoCheckbox'
@@ -19,12 +20,15 @@ import { TodoCheckbox } from './TodoCheckbox'
 // right, and its project or area under it unless hidePlace (the screen or a
 // header names it). badge: Upcoming's date before the title ("13/12").
 // In selection mode a tap anywhere on the row (the checkbox too) selects it,
-// and its circle shows on the right.
+// and its circle shows on the right. A repeat template (Upcoming's
+// projection) has a blue ↻ before its title and is not selectable; a copy
+// has a grey ↻ after it.
 export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePlace?: boolean; badge?: string; onOpen(): void }) {
   const act = useAct()
   const sel = useScreenSelection()
   const selecting = !!sel?.on
-  const selected = selecting && sel.ids.has(todo.id)
+  const selectable = selecting && !todo.repeat
+  const selected = selectable && sel.ids.has(todo.id)
   const { data } = useQuery(sidebarQuery())
   const path = useLocation().pathname
   const closed = todo.status !== 'open'
@@ -34,7 +38,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
   const deadline = todo.due_on && deadlineText(todo.due_on, today)
   return (
     <div
-      onClick={selecting ? () => sel.toggle(todo.id) : undefined}
+      onClick={selectable ? () => sel.toggle(todo.id) : undefined}
       className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-[#23396f]' : ''}`}
     >
       {selecting ? (
@@ -47,13 +51,19 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
       <button
         type="button"
         data-todo={todo.id}
-        aria-pressed={selecting ? selected : undefined}
+        aria-pressed={selectable ? selected : undefined}
         onClick={selecting ? undefined : onOpen} // in selection mode the row's click selects
         className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
       >
         {badge && <span className="shrink-0 rounded-[6px] bg-[#2a2c31] px-1.5 text-[15px] leading-6 text-[#9a9ca3] tabular-nums">{badge}</span>}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-[17px] leading-[22px]">
+            {todo.repeat && (
+              <>
+                <RepeatIcon />
+                <span className="sr-only">Repeating: </span>
+              </>
+            )}
             {star && (
               <span data-today className="shrink-0">
                 <ListIcon name="today" size={13} />
@@ -62,6 +72,12 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
             )}
             <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
             <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
+              {todo.repeat_of != null && (
+                <>
+                  <RotateCw size={12} strokeWidth={2.5} />
+                  <span className="sr-only">, repeat copy</span>
+                </>
+              )}
               {todo.remind_at && (
                 <>
                   <Bell size={12} fill="currentColor" />
@@ -91,13 +107,13 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
           </span>
           {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
         </span>
-        {selecting && (
+        {selectable && (
           <span aria-hidden="true" className={`mr-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-[#4a80ec]' : 'border-[#5a5d63]'}`}>
             {selected && <span className="size-3.5 rounded-full bg-[#4a80ec]" />}
           </span>
         )}
       </button>
-      {todo.trashed && (
+      {todo.trashed && !todo.repeat && (
         <button
           type="button"
           aria-label={`Restore ${todo.title}`}

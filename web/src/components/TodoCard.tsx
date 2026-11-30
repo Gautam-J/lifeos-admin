@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, SquareX, Trash2 } from 'lucide-react'
+import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, RotateCw, SquareX, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { deadlineText, longDate, timeOfDay, todayIST, whenText } from '../dates'
 import type { Action, Todo } from '../types'
@@ -7,6 +7,8 @@ import { Checklist } from './Checklist'
 import { DeadlineSheet } from './DeadlineSheet'
 import { ListIcon } from './ListIcon'
 import { MoveSheet } from './MoveSheet'
+import { RepeatLine } from './RepeatLine'
+import { RepeatSheet } from './RepeatSheet'
 import { TodoCheckbox } from './TodoCheckbox'
 import { WhenSheet } from './WhenSheet'
 
@@ -29,7 +31,9 @@ function useDraft(value: string, save: (v: string) => void) {
 
 // The card of a to-do, opened in place of its row: the rest of the screen
 // dims and a tap there closes it. Title and notes save on blur (the title
-// also on Enter); a blank title goes back to the old one.
+// also on Enter); a blank title goes back to the old one. A repeat
+// template's card (decision 33) shows its next date and time read-only, the
+// repeat line and only Move in the bar: its rule has the date.
 export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   const act = useAct()
   const ref = useRef<HTMLElement>(null)
@@ -37,10 +41,11 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   const today = todayIST(new Date())
   const title = useDraft(todo.title, (v) => v.trim() && act(todo, { type: 'title', value: v }))
   const notes = useDraft(todo.notes, (v) => act(todo, { type: 'notes', value: v }))
-  const [sheet, setSheet] = useState<'when' | 'move' | 'deadline' | null>(null)
+  const [sheet, setSheet] = useState<'when' | 'move' | 'deadline' | 'repeat' | null>(null)
   const [checklist, setChecklist] = useState<'shown' | 'adding' | null>(todo.checklist_total > 0 ? 'shown' : null)
-  const when = whenText(todo, today)
-  const time = todo.remind_at && timeOfDay(todo.remind_at)
+  const tpl = todo.repeat
+  const when = whenText(tpl ? { ...todo, list: 'anytime', start_on: tpl.next_on } : todo, today)
+  const time = tpl ? tpl.remind_time : todo.remind_at && timeOfDay(todo.remind_at)
   const deadline = todo.due_on && { date: longDate(todo.due_on, today), ...deadlineText(todo.due_on, today) }
   const late = deadline && deadline.late && todo.status === 'open'
 
@@ -111,7 +116,19 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
         {checklist && <Checklist todo={todo} startAdding={checklist === 'adding'} />}
         <div className="mt-[35px] ml-[34px] flex items-end gap-2">
           <div className="min-w-0 flex-1 text-[16px]">
-            {(when || time) && (
+            {tpl && (
+              <div aria-label={`Next copy: ${when}${time ? `, reminder ${time}` : ''}`} className="flex h-11 items-center gap-1.5">
+                <ListIcon name={when === 'Today' ? 'today' : 'upcoming'} size={18} />
+                {when}
+                {time && (
+                  <span className="flex items-center">
+                    <Bell size={13} fill="currentColor" />
+                    {time}
+                  </span>
+                )}
+              </div>
+            )}
+            {!tpl && (when || time) && (
               <button
                 type="button"
                 aria-label={`When: ${when ?? ''}${time ? `, reminder ${time}` : ''}`}
@@ -140,6 +157,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
                 <span className={`ml-1 ${late ? '' : 'text-[#8e8e93]'}`}>{deadline.long}</span>
               </button>
             )}
+            {(tpl || todo.repeat_of != null) && <RepeatLine todo={todo} onEdit={() => setSheet('repeat')} onStop={close} />}
           </div>
           {!when && !time && (
             <button type="button" aria-label="When" onClick={() => setSheet('when')} className={iconButton}>
@@ -151,7 +169,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
               <ListChecks size={22} color={ICON} strokeWidth={1.75} />
             </button>
           )}
-          {!todo.due_on && (
+          {!todo.due_on && !tpl && (
             <button type="button" aria-label="Deadline" onClick={() => setSheet('deadline')} className={`${iconButton} -mr-2.5`}>
               <Flag size={21} color={ICON} strokeWidth={1.75} />
             </button>
@@ -166,33 +184,50 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
             <ArrowRight size={22} strokeWidth={2} />
             Move
           </button>
-          <button
-            type="button"
-            aria-label="Cancel to-do"
-            onClick={() => act(todo, { type: 'cancel' })}
-            className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-white/10"
-          >
-            <SquareX size={20} strokeWidth={1.75} />
-            Cancel
-          </button>
-          <button
-            type="button"
-            aria-label="Trash"
-            onClick={() => {
-              title.save()
-              notes.save()
-              act(todo, { type: 'trash' })
-              onClose()
-            }}
-            className={iconButton}
-          >
-            <Trash2 size={21} strokeWidth={1.75} />
-          </button>
+          {!tpl && (
+            <>
+              <button
+                type="button"
+                aria-label="Cancel to-do"
+                onClick={() => act(todo, { type: 'cancel' })}
+                className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-white/10"
+              >
+                <SquareX size={20} strokeWidth={1.75} />
+                Cancel
+              </button>
+              <button
+                type="button"
+                aria-label="Trash"
+                onClick={() => {
+                  title.save()
+                  notes.save()
+                  act(todo, { type: 'trash' })
+                  onClose()
+                }}
+                className={iconButton}
+              >
+                <Trash2 size={21} strokeWidth={1.75} />
+              </button>
+              {todo.status === 'open' && !todo.trashed && (
+                <button type="button" aria-label="Repeat" onClick={() => setSheet('repeat')} className={iconButton}>
+                  <RotateCw size={20} strokeWidth={1.75} />
+                </button>
+              )}
+            </>
+          )}
         </div>
       </section>
       <WhenSheet todo={todo} open={sheet === 'when'} onClose={() => setSheet(null)} onPick={pick} />
       <MoveSheet todo={todo} open={sheet === 'move'} onClose={() => setSheet(null)} onPick={pick} />
       <DeadlineSheet todo={todo} open={sheet === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
+      <RepeatSheet
+        todo={todo}
+        open={sheet === 'repeat'}
+        onClose={(saved) => {
+          setSheet(null)
+          if (saved && !tpl) close() // the to-do became the template, which lives in Upcoming
+        }}
+      />
     </>
   )
 }

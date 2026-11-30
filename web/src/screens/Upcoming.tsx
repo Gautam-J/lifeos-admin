@@ -12,15 +12,22 @@ import { KeepProvider, useKeep } from '../useAct'
 // Upcoming, grouped as in Things: each of the next 7 days ("30 Tomorrow"),
 // then the rest of the month, months, years and Later, whose rows carry their
 // date ("13/12", in Later the year). Each row has its project or area under the title.
+// A repeat shows once, at its next copy's day (the server projects it); a
+// paused one in "Paused", last (decision 32).
 export default function Upcoming() {
   const { data } = useQuery(listQuery('upcoming'))
   const [rows, keep] = useKeep(data)
   const sel = useSelection()
   const today = todayIST(new Date())
   const groups = new Map<string, { group: UpcomingGroup; first: string; todos: Todo[] }>()
+  const paused: Todo[] = []
   for (const t of rows ?? []) {
     // The open card stays under the day it had when it opened, also when a When change moves or removes the date.
     const was = t.id === keep.open && keep.opened ? keep.opened : t
+    if (was.repeat?.paused) {
+      paused.push(t)
+      continue
+    }
     const day = was.start_on ?? was.due_on
     if (!day) continue // without a date (a When → Clear) it has left Upcoming
     const group = upcomingGroup(day, today)
@@ -49,6 +56,12 @@ export default function Upcoming() {
                 <TodoList todos={todos} badge={(t) => dateBadge((t.start_on ?? t.due_on)!, g.kind)} />
               </section>
             ))}
+          {paused.length > 0 && (
+            <section aria-label="Paused" className="mt-[52px]">
+              <h2 className="mb-3 border-t border-[#3a3c42] pt-2 text-[17px] font-bold">Paused</h2>
+              <TodoList todos={paused} />
+            </section>
+          )}
           <BulkBar />
         </KeepProvider>
       </div>

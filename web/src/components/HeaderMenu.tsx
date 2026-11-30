@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 export type MenuItem = { label: string; icon?: ReactNode; onClick(): void }
 
 // "…" and its menu (r2/15): a floating panel under the button, or over it
-// (up, in the bulk bar). A pick, Esc or a tap outside closes it.
-export function HeaderMenu({ items, up = false, className }: { items: MenuItem[]; up?: boolean; className?: string }) {
+// (up, in the bulk bar). A pick, Esc or a tap outside closes it. children:
+// the button's content in place of "…" (the repeat line of the card).
+export function HeaderMenu({ items, up = false, className, children }: { items: MenuItem[]; up?: boolean; className?: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -21,13 +22,13 @@ export function HeaderMenu({ items, up = false, className }: { items: MenuItem[]
       <button
         ref={button}
         type="button"
-        aria-label="More"
+        aria-label={children ? undefined : 'More'}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={className ?? 'grid size-11 place-items-center rounded-full bg-[#1c1d21] active:bg-white/10'}
       >
-        <Ellipsis size={24} />
+        {children ?? <Ellipsis size={24} />}
       </button>
       {open && (
         <>
@@ -35,7 +36,11 @@ export function HeaderMenu({ items, up = false, className }: { items: MenuItem[]
           <div
             ref={menu}
             role="menu"
-            onKeyDown={(e) => e.key === 'Escape' && close()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              e.stopPropagation() // Esc closes the menu only, not the card around it
+              close()
+            }}
             className={`absolute right-0 z-50 w-[240px] rounded-[22px] bg-[#2d3137] py-2 text-[17px] text-white shadow-[0_8px_40px_rgba(0,0,0,0.6)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
           >
             {items.map((it) => (

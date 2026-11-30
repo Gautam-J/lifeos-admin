@@ -22,7 +22,7 @@ export function BulkBar() {
   const actMany = useActMany()
   // The rows a sheet acts on, taken when it opens: a When can take them off the list.
   const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline'; todos: Todo[] } | null>(null)
-  const shown = keep?.shown.filter((t) => t.id > 0) ?? []
+  const shown = keep?.shown.filter((t) => t.id > 0 && !t.repeat) ?? [] // a repeat template is not selectable
   // A selected row that left the list (a refetch, a live change) leaves the selection.
   // keep.shown is set after the screen renders, so this runs after it.
   useEffect(() => {

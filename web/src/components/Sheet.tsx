@@ -9,12 +9,14 @@ import { Drawer } from 'vaul'
 // drag closes it, so the lists and the time wheel inside scroll freely.
 // onEscape may preventDefault to keep the sheet open (the When sheet closes its time wheel first).
 // onOpenAutoFocus may preventDefault to focus a field instead of the first button.
+// buttons: the header's own buttons in place of ✕ (the Repeat sheet's ✕ or ‹ and ✓).
 export function Sheet({
   title,
   open,
   onClose,
   onEscape,
   onOpenAutoFocus,
+  buttons,
   children,
 }: {
   title: string
@@ -22,6 +24,7 @@ export function Sheet({
   onClose(): void
   onEscape?(e: KeyboardEvent): void
   onOpenAutoFocus?(e: Event): void
+  buttons?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -39,9 +42,11 @@ export function Sheet({
         >
           <div className="relative grid h-[68px] shrink-0 place-items-center">
             <Drawer.Title className="font-semibold">{title}</Drawer.Title>
-            <Drawer.Close aria-label="Close" className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-[#464a51] active:bg-[#54585f]">
-              <X size={24} strokeWidth={2} color="#dcdfe5" />
-            </Drawer.Close>
+            {buttons ?? (
+              <Drawer.Close aria-label="Close" className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-[#464a51] active:bg-[#54585f]">
+                <X size={24} strokeWidth={2} color="#dcdfe5" />
+              </Drawer.Close>
+            )}
           </div>
           {children}
         </Drawer.Content>

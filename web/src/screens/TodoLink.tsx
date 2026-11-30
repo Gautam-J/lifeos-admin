@@ -18,7 +18,7 @@ export default function TodoLink({ id }: { id: number }) {
   useEffect(() => {
     if (loaded) keep.setOpen(id)
   }, [loaded, keep, id])
-  const name = data && listOf(data.todo, todayIST(new Date()))
+  const name = data && (data.todo.repeat ? 'upcoming' : listOf(data.todo, todayIST(new Date()))) // a template shows in Upcoming
   return (
     <Screen title={name ? LIST_TITLES[name] : missing(error) ? 'To-Do' : ''} icon={name && <ListIcon name={name} size={28} />}>
       <div className="mt-5">

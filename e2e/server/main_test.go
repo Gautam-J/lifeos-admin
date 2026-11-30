@@ -29,7 +29,8 @@ import (
 	webui "github.com/Gautam-J/lifeos-admin/web"
 )
 
-// seed is made-up data, relative to today in IST, so each list has rows. Area names carry
+// seed is made-up data, relative to today in IST, so each list has rows, and
+// one weekly repeat template. Area names carry
 // their emoji, as on the live database, which also fills the emoji column. Errands has two
 // projects, so Home can drag one above the other. Positions in name order, as 00005 gives
 // the live rows: a new area or project goes after them.
@@ -54,7 +55,13 @@ from d, (values
 	('Read a chapter', null, 'anytime', 'open', null, 'Learn Spanish', null, null, null),
 	('Learn the guitar', null, 'someday', 'open', null, null, null, null, null),
 	('Book flights', null, 'anytime', 'done', '💼 Work', null, null, null, now())
-) as v(title, notes, list, status, area, project, days, remind, done_at)`
+) as v(title, notes, list, status, area, project, days, remind, done_at);
+-- A weekly repeat template, its next copy in 4 days at 07:30.
+with d as (select (now() at time zone 'Asia/Kolkata')::date + 4 as next),
+t as (insert into todos (title, list, area_id, repeat_rule)
+	select 'Take out the bins', 'anytime', id, '{}' from areas where name = '🛒 Errands' returning id)
+insert into recurrences (todo_id, unit, every, weekdays, anchor_on, next_on, remind_time)
+select t.id, 'week', 1, array[extract(dow from d.next)::smallint], d.next, d.next, '07:30' from t, d`
 
 // insert is the helper of the browser tests: POST /e2e/insert adds a to-do
 // through the admin pool, as another writer would, so a test can watch it

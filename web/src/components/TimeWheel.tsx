@@ -6,8 +6,22 @@ const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'))
 const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
 
 // One scroll-snap column. A listbox: the arrow keys move the selection, and
-// the screen reader reads the active option.
-function Column({ label, options, index, onChange, autoFocus }: { label: string; options: string[]; index: number; onChange(i: number): void; autoFocus?: boolean }) {
+// the screen reader reads the active option. width: a Tailwind width class.
+export function Column({
+  label,
+  options,
+  index,
+  onChange,
+  autoFocus,
+  width = 'w-16',
+}: {
+  label: string
+  options: string[]
+  index: number
+  onChange(i: number): void
+  autoFocus?: boolean
+  width?: string
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
   useEffect(() => {
@@ -33,7 +47,7 @@ function Column({ label, options, index, onChange, autoFocus }: { label: string;
         e.preventDefault()
         pick(index + step)
       }}
-      className="relative h-[220px] w-16 snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,#000_35%,#000_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-[#6d9bf5]"
+      className={`relative h-[220px] ${width} snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,#000_35%,#000_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-[#6d9bf5]`}
     >
       {options.map((o, i) => (
         <div

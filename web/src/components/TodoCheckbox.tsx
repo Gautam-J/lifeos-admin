@@ -2,7 +2,8 @@ import { Check, X } from 'lucide-react'
 import type { Todo } from '../types'
 import { useAct } from '../useAct'
 
-// The box of a row and of its card: a tap ticks or reopens the to-do.
+// The box of a row and of its card: a tap ticks or reopens the to-do. A
+// repeat template's is off: its copies are ticked, not the template.
 export function TodoCheckbox({ todo }: { todo: Todo }) {
   const act = useAct()
   const closed = todo.status !== 'open'
@@ -13,6 +14,7 @@ export function TodoCheckbox({ todo }: { todo: Todo }) {
       role="checkbox"
       aria-checked={todo.status === 'canceled' ? 'mixed' : closed}
       aria-label={todo.status === 'canceled' ? `${todo.title}, canceled` : todo.title}
+      disabled={!!todo.repeat}
       onClick={() => act(todo, { type: closed ? 'reopen' : 'complete' })}
       // 44 × 44 to tap; it reaches 4 px under the title so the box and the title stay where Things has them.
       className="relative z-10 -mr-1 -ml-[11px] grid size-11 shrink-0 place-items-center"
