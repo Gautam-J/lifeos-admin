@@ -21,11 +21,16 @@ type Deps struct {
 	Static fs.FS
 	Events *events.Hub
 	Todos  *todos.Service
+	// HookKey signs the links of the buttons of a reminder.
+	HookKey []byte
 }
 
-// NewRouter returns the handler of the service. The check of Cloudflare
-// Access is the outermost layer.
+// NewRouter returns the handler of the service. Cloudflare Access guards
+// every route but the buttons of a reminder, which carry a signature.
 func NewRouter(d Deps) http.Handler {
+	outer := chi.NewRouter()
+	// Handle, not Post: chi would send other methods on to Access, not answer 405.
+	outer.Handle("/hook/r/{id}/{action}", reminderHook(d.HookKey, d.Todos))
 	r := chi.NewRouter()
 	r.Get("/api/events", d.Events.ServeHTTP)
 	(&api{todos: d.Todos}).routes(r)
@@ -33,7 +38,8 @@ func NewRouter(d Deps) http.Handler {
 		writeError(w, http.StatusNotFound, "not found")
 	}))
 	r.Handle("/*", static(d.Static))
-	return d.Check.Require(r)
+	outer.Mount("/", d.Check.Require(r))
+	return outer
 }
 
 // static serves a file of the app. Vite names the files of assets/ by their

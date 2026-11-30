@@ -153,10 +153,11 @@ func serve() error {
 		<-copiesDone
 	}()
 	handler := web.NewRouter(web.Deps{
-		Check:  access.NewCheck("https://"+team+".cloudflareaccess.com", aud),
-		Static: webui.Dist(),
-		Events: hub,
-		Todos:  svc,
+		Check:   access.NewCheck("https://"+team+".cloudflareaccess.com", aud),
+		Static:  webui.Dist(),
+		Events:  hub,
+		Todos:   svc,
+		HookKey: hookKey,
 	})
 
 	listener, err := net.Listen("tcp", listenAddr)
