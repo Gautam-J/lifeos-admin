@@ -62,4 +62,22 @@ describe('useReorder', () => {
     expect(ids(qc.getQueryData<{ checklist: { id: number }[] }>(['todo', 7])!.checklist)).toEqual([2, -1, 1])
     expect(reorder).toHaveBeenCalledWith('checklist', [2, 1])
   })
+
+  it('reorders areas in the sidebar cache', async () => {
+    const area = (id: number, projects: { id: number }[] = []) => ({ id, name: `Area ${id}`, emoji: '', projects })
+    qc.setQueryData(['sidebar'], { areas: [area(1, [A]), area(2)], projects: [B], other_projects: [], today: 0, inbox: 0 })
+    pending().resolve()
+    await run('areas', ['sidebar'], [2, 1])
+    const sb = qc.getQueryData<{ areas: { id: number; projects: { id: number }[] }[]; projects: { id: number }[] }>(['sidebar'])!
+    expect([ids(sb.areas), ids(sb.areas[1].projects), ids(sb.projects)]).toEqual([[2, 1], [1], [2]])
+    expect(reorder).toHaveBeenCalledWith('areas', [2, 1])
+  })
+
+  it('reorders the projects of one area in the sidebar cache', async () => {
+    qc.setQueryData(['sidebar'], { areas: [{ id: 1, name: 'A', emoji: '', projects: [A, B] }], projects: [C, X], other_projects: [], today: 0, inbox: 0 })
+    pending().resolve()
+    await run('projects', ['sidebar'], [B.id, A.id])
+    const sb = qc.getQueryData<{ areas: { projects: { id: number }[] }[]; projects: { id: number }[] }>(['sidebar'])!
+    expect([ids(sb.areas[0].projects), ids(sb.projects)]).toEqual([[2, 1], [3, 9]])
+  })
 })

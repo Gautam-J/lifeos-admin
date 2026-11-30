@@ -30,12 +30,14 @@ import (
 )
 
 // seed is made-up data, relative to today in IST, so each list has rows. Area names carry
-// their emoji, as on the live database, which also fills the emoji column.
+// their emoji, as on the live database, which also fills the emoji column. Errands has two
+// projects, so Home can drag one above the other.
 const seed = `
 with d as (select (now() at time zone 'Asia/Kolkata')::date as today),
 a as (insert into areas (name, emoji) values ('🛒 Errands', '🛒'), ('💼 Work', '💼') returning id, name),
 p as (insert into projects (name, area_id, status) values
 	('Garden', (select id from a where name = '🛒 Errands'), 'active'),
+	('Compost', (select id from a where name = '🛒 Errands'), 'active'),
 	('Launch site', (select id from a where name = '💼 Work'), 'active'),
 	('Learn Spanish', null, 'active') returning id, name)
 insert into todos (title, notes, list, status, area_id, project_id, start_on, remind_at, done_at)

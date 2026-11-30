@@ -26,6 +26,11 @@ function Item({ id, disabled, handle, children }: { id: number; disabled: boolea
   })
 }
 
+// The click that ends a mouse drag must not follow a link in the row:
+// dnd-kit only stops that click's propagation.
+const noClick = (e: Event) => e.preventDefault()
+const allowClick = () => setTimeout(() => window.removeEventListener('click', noClick, true), 50)
+
 // A list whose rows drag up and down: the mouse after a 5 px move, a finger
 // after a 300 ms press (a quick swipe still scrolls), the keyboard with
 // Space and the arrows. The drop gives onReorder every id in the new order.
@@ -61,6 +66,7 @@ export function SortableList<T>({
   const byId = new Map(items.map((t) => [id(t), t]))
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    allowClick()
     if (!over || active.id === over.id) return
     const next = arrayMove(order, order.indexOf(active.id as number), order.indexOf(over.id as number))
     setDropped({ was: ids.join(), ids: next })
@@ -68,7 +74,13 @@ export function SortableList<T>({
   }
   return (
     // The hidden instructions go to <body>, not into the list.
-    <DndContext sensors={sensors} onDragEnd={onDragEnd} accessibility={{ container: document.body }}>
+    <DndContext
+      sensors={sensors}
+      onDragStart={() => window.addEventListener('click', noClick, true)}
+      onDragEnd={onDragEnd}
+      onDragCancel={allowClick}
+      accessibility={{ container: document.body }}
+    >
       <SortableContext items={order} strategy={verticalListSortingStrategy}>
         {order.map((i) => (
           <Item key={i} id={i} disabled={disabled || i < 0} handle={handle}>

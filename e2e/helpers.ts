@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 
 // A title that no other test or run uses.
 const run = Date.now().toString(36)
@@ -22,3 +22,6 @@ export async function insert(
   const r = await request.post('/e2e/insert', { data: todo })
   if (r.status() !== 201) throw new Error(`insert: ${r.status()} ${await r.text()}`)
 }
+
+// Resolves once a drop's order is saved.
+export const saved = (page: Page) => page.waitForResponse((r) => r.url().endsWith('/api/reorder') && r.status() === 204)

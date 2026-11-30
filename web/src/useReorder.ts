@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { reorder, type AreaPage, type ChecklistItem, type ProjectPage, type ReorderKind } from './api'
+import { reorder, type AreaPage, type ChecklistItem, type ProjectPage, type ReorderKind, type Sidebar } from './api'
 import { showToast } from './components/Toast'
 import type { Todo } from './types'
 import { refetchWhenIdle } from './useAct'
@@ -20,6 +20,11 @@ function edit(kind: ReorderKind, key: QueryKey, data: unknown, f: <T extends Row
   if (kind === 'checklist') {
     const d = data as { todo: Todo; checklist: ChecklistItem[] }
     return { ...d, checklist: f(d.checklist) }
+  }
+  if (kind === 'areas') return { ...(data as Sidebar), areas: f((data as Sidebar).areas) }
+  if (kind === 'projects') {
+    const s = data as Sidebar
+    return { ...s, areas: s.areas.map((a) => ({ ...a, projects: f(a.projects) })), projects: f(s.projects) }
   }
   switch (key[0]) {
     case 'list':

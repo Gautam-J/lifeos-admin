@@ -1,9 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
-import { insert, unique } from './helpers'
+import { expect, test } from '@playwright/test'
+import { insert, saved, unique } from './helpers'
 import { longPressDrag, mouseDrag, swipeUp } from './touch'
-
-// Resolves once the drop's order is saved.
-const saved = (page: Page) => page.waitForResponse((r) => r.url().endsWith('/api/reorder') && r.status() === 204)
 
 test('mouse drag reorders the Inbox', async ({ page, request }) => {
   const [a, b, c] = [unique('mouse drag'), unique('mouse drag'), unique('mouse drag')]
