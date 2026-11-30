@@ -91,12 +91,20 @@ func days(a, b time.Time) int { return int(b.Sub(a).Hours() / 24) }
 
 // First is the first occurrence on or after max(from, anchor) whose period
 // (days, weeks from the Sunday of the anchor's week, months or years since
-// the anchor) is a multiple of Every. It is "" for an invalid rule or date.
+// the anchor) is a multiple of Every. The periods count from the first day of
+// the rule on or after the anchor, so an anchor off the rule's days does not
+// start a period late. It is "" for an invalid rule or date.
 func First(r Rule, anchor, from string) string {
 	a, ok1 := parse(anchor)
 	f, ok2 := parse(from)
 	if !ok1 || !ok2 || r.Validate() != nil {
 		return ""
+	}
+	if r.Every > 1 {
+		one := r
+		one.Every = 1
+		anchor = First(one, anchor, anchor)
+		a, _ = parse(anchor)
 	}
 	start := a
 	if f.After(a) {

@@ -110,6 +110,23 @@ func TestSetRepeatTodayMakesFirstCopy(t *testing.T) {
 	}
 }
 
+// A Next off the rule's days starts at the first day on or after it, not a period later.
+func TestSetRepeatOffDayNextStartsAtTheFirstDay(t *testing.T) {
+	s, _ := newService(t)
+	for _, tc := range []struct {
+		rule repeats.Rule
+		want []string
+	}{
+		{repeats.Rule{Unit: "month", Every: 3, MonthDay: ip(1)}, []string{"2026-12-01", "2027-03-01", "2027-06-01"}},
+		{repeats.Rule{Unit: "week", Every: 2, Weekdays: []int{0}}, []string{"2026-12-06", "2026-12-20", "2027-01-03"}},
+	} {
+		tpl := makeTemplate(t, s, "off day", tc.rule, "2026-11-30", nil)
+		if tpl.Repeat == nil || tpl.Repeat.NextOn != tc.want[0] || !slices.Equal(tpl.Repeat.NextDates, tc.want) {
+			t.Errorf("%+v: repeat = %+v, want next_dates %v", tc.rule, tpl.Repeat, tc.want)
+		}
+	}
+}
+
 func TestSetRepeatInvalid(t *testing.T) {
 	s, _ := newService(t)
 	ctx := context.Background()
