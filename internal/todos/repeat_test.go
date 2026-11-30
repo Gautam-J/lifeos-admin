@@ -2,6 +2,7 @@ package todos
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -427,6 +428,32 @@ func TestUpcomingShowsProjection(t *testing.T) {
 	}
 	if got[0].Repeat != nil {
 		t.Error("an ordinary to-do has a Repeat")
+	}
+}
+
+func TestRepeatingListsEveryTemplate(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	seed(t, pool, `insert into todos (title, list, start_on) values ('ordinary', 'anytime', '2026-12-02')`)
+	bins := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", ptr("07:00"))
+	paused := makeTemplate(t, s, "paused", monthlyFirst, "2026-12-01", nil)
+	s.RepeatAction(ctx, paused.ID, "pause")
+	stopped := makeTemplate(t, s, "stopped", monthlyFirst, "2026-12-01", nil)
+	s.RepeatAction(ctx, stopped.ID, "stop")
+
+	got, err := s.List(ctx, "repeating", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(got, func(a, b Todo) int { return cmp.Compare(a.ID, b.ID) })
+	if want := []int64{bins.ID, paused.ID}; !slices.Equal(ids(got), want) {
+		t.Fatalf("repeating = %v, want %v", ids(got), want)
+	}
+	if b := got[0]; b.Repeat == nil || *b.StartOn != "2026-12-06" || b.RemindAt == nil {
+		t.Errorf("active = %+v", b)
+	}
+	if p := got[1]; p.Repeat == nil || !p.Repeat.Paused || p.StartOn != nil {
+		t.Errorf("paused = %+v", p)
 	}
 }
 

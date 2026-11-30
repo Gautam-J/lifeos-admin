@@ -9,10 +9,18 @@ export const LIST_TITLES: Record<ListName, string> = {
   someday: 'Someday',
   logbook: 'Logbook',
   trash: 'Trash',
+  repeating: 'Repeating',
 }
 
 // The Things icons, drawn after the iOS screenshots. Holes are even-odd cut-outs, so they work on any background.
 const shapes: Record<ListName, ReactElement> = {
+  repeating: (
+    <g>
+      <circle cx="12" cy="12" r="10" fill="#4a80ec" />
+      <path fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" d="M16.6 9.6A5 5 0 1 0 17 12.6" />
+      <path fill="white" d="M13.8 9.9h4.2V5.7z" />
+    </g>
+  ),
   inbox: (
     <path
       fill="#4aa5f0"

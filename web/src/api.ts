@@ -7,7 +7,7 @@ export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Proj
 export type ProjectPage = { project: Project; todos: Todo[]; repeating?: number } // repeating: the project page only
 export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
 export type ChecklistItem = { id: number; todo_id: number; title: string; done: boolean; sort_order: number }
-export type ListName = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash'
+export type ListName = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash' | 'repeating'
 
 // status 0: the request did not reach the server.
 export class ApiError extends Error {

@@ -396,3 +396,25 @@ func (s *Service) upcoming(ctx context.Context, today string) ([]Todo, error) {
 	})
 	return append(ts, paused...), nil
 }
+
+// repeating is every open template, paused ones too, in sort_order (the
+// Repeating screen groups them by area and project). An active one has the
+// start_on and remind_at of its next copy, as in upcoming.
+func (s *Service) repeating(ctx context.Context) ([]Todo, error) {
+	ts, err := collect(ctx, s.pool, todoSelect("public.todos")+`join public.recurrences r on r.todo_id = t.id
+		where t.repeat_rule is not null and t.status = 'open' and not t.trashed
+		order by t.sort_order nulls last, t.id`)
+	if err != nil {
+		return nil, err
+	}
+	if err := fillRepeats(ctx, s.pool, ts); err != nil {
+		return nil, err
+	}
+	for i, t := range ts {
+		if !t.Repeat.Paused {
+			next := t.Repeat.NextOn
+			ts[i].StartOn, ts[i].RemindAt = &next, dayAt(next, t.Repeat.RemindTime)
+		}
+	}
+	return ts, nil
+}

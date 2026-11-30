@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import { ListIcon } from '../components/ListIcon'
 import { BulkBar } from '../components/BulkBar'
 import { Screen } from '../components/Screen'
@@ -18,6 +19,7 @@ export default function Upcoming() {
   const { data } = useQuery(listQuery('upcoming'))
   const [rows, keep] = useKeep(data)
   const sel = useSelection()
+  const navigate = useNavigate()
   const today = todayIST(new Date())
   const groups = new Map<string, { group: UpcomingGroup; first: string; todos: Todo[] }>()
   const paused: Todo[] = []
@@ -37,7 +39,10 @@ export default function Upcoming() {
     groups.set(group.key, g)
   }
   return (
-    <Screen title="Upcoming" icon={<ListIcon name="upcoming" size={28} />} menu={[{ label: 'Select', onClick: sel.start }]} selection={sel}>
+    <Screen title="Upcoming" icon={<ListIcon name="upcoming" size={28} />} menu={[
+        { label: 'Select', onClick: sel.start },
+        { label: 'Repeating To-Dos', onClick: () => navigate('/repeating') },
+      ]} selection={sel}>
       <div className="pt-2.5">
         <KeepProvider value={keep}>
           {[...groups.values()]

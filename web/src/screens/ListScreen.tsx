@@ -13,7 +13,7 @@ import { KeepProvider, useKeep } from '../useAct'
 
 // Inbox, Today, Anytime, Someday, Logbook and Trash: one list of rows;
 // Anytime and Someday grouped under area and project headers.
-export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming'> }) {
+export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming' | 'repeating'> }) {
   const [pages, setPages] = useState(1)
   const [failed, setFailed] = useState(false)
   const { data, isPlaceholderData, isFetching, isError } = useQuery(name === 'logbook' ? logbookQuery(pages) : listQuery(name))

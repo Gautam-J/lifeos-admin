@@ -12,6 +12,7 @@ import { sidebarQuery } from './queries'
 import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
+import Repeating from './screens/Repeating'
 import ProjectScreen from './screens/ProjectScreen'
 import Search from './screens/Search'
 import TodoLink from './screens/TodoLink'
@@ -63,7 +64,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={null} />
           {LISTS.map((name) => (
-            <Route key={name} path={name} element={name === 'upcoming' ? <Upcoming /> : <ListScreen key={name} name={name} />} />
+            <Route key={name} path={name} element={name === 'upcoming' ? <Upcoming /> : name === 'repeating' ? <Repeating /> : <ListScreen key={name} name={name} />} />
           ))}
           <Route path="area/:id" element={<ById screen={AreaScreen} />} />
           <Route path="project/:id" element={<ById screen={ProjectScreen} />} />
