@@ -5,7 +5,7 @@ import type { Action, Todo } from '../types'
 import { ListIcon } from './ListIcon'
 import { Sheet, SheetRow } from './Sheet'
 
-const project = <Circle size={22} color="#6d9bf5" strokeWidth={2} />
+const project = <Circle size={22} color="var(--color-blue)" strokeWidth={2} />
 
 // Move: Inbox, No Project, the projects without an area, then each area and its active projects; a check on the current place (none in bulk: no todo).
 export function MoveSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
@@ -22,16 +22,16 @@ export function MoveSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: 
           onClick={() => onPick({ type: 'move', to: 'none' })}
         />
         {!!data?.projects.length && (
-          <div className="mt-2 border-t border-[#565c64] pt-2">
+          <div className="mt-2 border-t border-bg3 pt-2">
             {data.projects.map((p) => (
               <SheetRow key={p.id} icon={project} label={p.name} checked={todo?.project_id === p.id} onClick={() => toProject(p.id)} />
             ))}
           </div>
         )}
         {data?.areas.map((a) => (
-          <div key={a.id} className="mt-2 border-t border-[#565c64] pt-2">
+          <div key={a.id} className="mt-2 border-t border-bg3 pt-2">
             <SheetRow
-              icon={<Box size={24} color="#90c6ac" strokeWidth={1.75} />}
+              icon={<Box size={24} color="var(--color-aqua)" strokeWidth={1.75} />}
               label={<span className="font-semibold">{a.name}</span>}
               checked={todo?.area_id === a.id}
               onClick={() => onPick({ type: 'move', to: 'area', id: a.id })}

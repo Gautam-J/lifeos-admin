@@ -16,7 +16,7 @@ const EVERY = Array.from({ length: 30 }, (_, i) => String(i + 1))
 const MONTH_DAYS = [...Array.from({ length: 31 }, (_, i) => ordinal(i + 1)), 'last'] // month_day 1–31, then -1
 const NTHS = ['1st', '2nd', '3rd', '4th', 'last'] // nth 1–4, then -1
 const YEAR_DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1))
-const group = 'divide-y divide-[#565c64] overflow-hidden rounded-2xl bg-[#3a3f47]'
+const group = 'divide-y divide-bg5 overflow-hidden rounded-2xl bg-bg3'
 const round = 'absolute top-3 grid size-11 place-items-center rounded-full'
 
 // A row of the rule: "Every   week ›".
@@ -24,7 +24,7 @@ function Row({ label, value, onClick }: { label: string; value: string; onClick(
   return (
     <button type="button" aria-label={`${label} ${value}`} onClick={onClick} className="flex h-12 w-full items-center gap-3 px-4 text-left active:bg-white/10">
       <span className="flex-1">{label}</span>
-      <span className="flex min-w-0 items-center gap-0.5 text-[#6d9bf5]">
+      <span className="flex min-w-0 items-center gap-0.5 text-blue">
         <span className="truncate">{value}</span>
         <ChevronRight size={20} className="shrink-0" />
       </span>
@@ -36,7 +36,7 @@ function Row({ label, value, onClick }: { label: string; value: string; onClick(
 function Wheels({ children }: { children: ReactNode }) {
   return (
     <div className="relative mt-2 flex justify-center gap-4">
-      <div aria-hidden="true" className="absolute inset-x-0 top-[88px] h-11 rounded-full bg-[#505358]" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-[88px] h-11 rounded-full bg-bg5" />
       {children}
     </div>
   )
@@ -83,13 +83,13 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
       return ws.length > 0 ? { ...r, weekdays: ws } : r // a week keeps one day at least
     })
   const byDay = rule.month_day != null
-  const segment = (on: boolean) => `h-9 flex-1 rounded-full text-[15px] font-semibold ${on ? 'bg-[#5a5f68]' : ''}`
+  const segment = (on: boolean) => `h-9 flex-1 rounded-full text-[15px] font-semibold ${on ? 'bg-bg5' : ''}`
 
   const buttons =
     panel === 'rule' ? (
       <>
-        <button type="button" aria-label="Close" onClick={() => onClose()} className={`${round} left-3 bg-[#464a51] active:bg-[#54585f]`}>
-          <X size={24} strokeWidth={2} color="#dcdfe5" />
+        <button type="button" aria-label="Close" onClick={() => onClose()} className={`${round} left-3 bg-bg3 active:bg-bg5`}>
+          <X size={24} strokeWidth={2} color="var(--color-fg0)" />
         </button>
         <button
           type="button"
@@ -98,14 +98,14 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
             mutate(input)
             onClose(true)
           }}
-          className={`${round} right-3 bg-[#4a80ec] active:bg-[#3d6fd6]`}
+          className={`${round} right-3 bg-blue text-bg0 active:brightness-90`}
         >
           <Check size={26} strokeWidth={2.5} />
         </button>
       </>
     ) : (
-      <button type="button" aria-label="Back" onClick={() => setPanel('rule')} className={`${round} left-3 bg-[#464a51] active:bg-[#54585f]`}>
-        <ChevronLeft size={26} strokeWidth={2} color="#dcdfe5" />
+      <button type="button" aria-label="Back" onClick={() => setPanel('rule')} className={`${round} left-3 bg-bg3 active:bg-bg5`}>
+        <ChevronLeft size={26} strokeWidth={2} color="var(--color-fg0)" />
       </button>
     )
 
@@ -124,7 +124,7 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
     >
       {panel === 'rule' && (
         <div className="space-y-4 overflow-y-auto px-5 pb-5">
-          <p className="text-[15px] text-[#a1a5ad]">You'll get a new copy regularly, whether you've completed the previous to-do or not.</p>
+          <p className="text-[15px] text-grey2">You'll get a new copy regularly, whether you've completed the previous to-do or not.</p>
           <div className={group}>
             <Row label="Every" value={everyText(rule)} onClick={() => setPanel('every')} />
             {rule.unit !== 'day' && <Row label="On" value={onText(rule)} onClick={() => setPanel('on')} />}
@@ -135,18 +135,18 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
           {remind ? (
             <div className="flex h-11 items-center gap-3">
               <span className="grid w-7 place-items-center">
-                <Bell size={22} fill="#c7cad1" stroke="#c7cad1" />
+                <Bell size={22} fill="var(--color-grey2)" stroke="var(--color-grey2)" />
               </span>
               <span className="flex-1">Reminder</span>
-              <button type="button" aria-label={`Reminder ${remind}, change`} onClick={() => setWheel(true)} className="h-11 px-1 text-[#6d9bf5]">
+              <button type="button" aria-label={`Reminder ${remind}, change`} onClick={() => setWheel(true)} className="h-11 px-1 text-blue">
                 {remind}
               </button>
               <button type="button" aria-label="Remove reminder" onClick={() => setInput({ ...input, remind_time: null })} className="-mr-2.5 grid size-11 place-items-center">
-                <CircleX size={24} fill="#8b8f97" stroke="#2d3137" />
+                <CircleX size={24} fill="var(--color-grey1)" stroke="var(--color-bg1)" />
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setWheel(true)} className="flex h-11 w-full items-center gap-3 text-[#8b8f97] active:bg-white/10">
+            <button type="button" onClick={() => setWheel(true)} className="flex h-11 w-full items-center gap-3 text-grey1 active:bg-white/10">
               <span className="grid w-7 place-items-center">
                 <Plus size={24} />
               </span>
@@ -158,9 +158,9 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
 
       {panel === 'every' && (
         <div className="px-5 pb-5">
-          <div className="rounded-2xl bg-[#3a3f47] p-4">
+          <div className="rounded-2xl bg-bg3 p-4">
             <div className="flex justify-between">
-              Every <span className="text-[#6d9bf5]">{everyText(rule)}</span>
+              Every <span className="text-blue">{everyText(rule)}</span>
             </div>
             <Wheels>
               <Column label="Every" options={EVERY} index={rule.every - 1} onChange={(i) => setRule((r) => ({ ...r, every: i + 1 }))} autoFocus />
@@ -185,10 +185,10 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
               type="button"
               aria-pressed={rule.weekdays!.includes(d)}
               onClick={() => toggleWeekday(d)}
-              className="flex h-12 w-full items-center justify-between border-b border-[#565c64] text-left active:bg-white/10"
+              className="flex h-12 w-full items-center justify-between border-b border-bg5 text-left active:bg-white/10"
             >
               On {w}
-              {rule.weekdays!.includes(d) && <Check size={22} color="#6d9bf5" strokeWidth={2.2} />}
+              {rule.weekdays!.includes(d) && <Check size={22} color="var(--color-blue)" strokeWidth={2.2} />}
             </button>
           ))}
         </div>
@@ -196,7 +196,7 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
 
       {panel === 'on' && rule.unit === 'month' && (
         <div className="px-5 pb-5">
-          <div role="group" aria-label="On" className="flex rounded-full bg-[#1f2226] p-1">
+          <div role="group" aria-label="On" className="flex rounded-full bg-bg0 p-1">
             <button type="button" aria-pressed={byDay} onClick={() => setOn((r) => (r.month_day != null ? r : { unit: 'month', every: r.every, month_day: day }))} className={segment(byDay)}>
               Day
             </button>

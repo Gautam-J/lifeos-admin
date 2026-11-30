@@ -58,7 +58,7 @@ export function BulkBar() {
         <div
           role="toolbar"
           aria-label={`${chosen.length} selected`}
-          className="fixed right-[calc(env(safe-area-inset-right)+16px)] bottom-[calc(env(safe-area-inset-bottom)+14px)] left-[calc(env(safe-area-inset-left)+16px)] z-30 flex h-[60px] items-center justify-between rounded-full bg-[#3a3f4a] px-2 text-white shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[336px]"
+          className="fixed right-[calc(env(safe-area-inset-right)+16px)] bottom-[calc(env(safe-area-inset-bottom)+14px)] left-[calc(env(safe-area-inset-left)+16px)] z-30 flex h-[60px] items-center justify-between rounded-full bg-bg3 px-2 text-fg0 shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[336px]"
         >
           <button type="button" onClick={() => open('when')} className={item}>
             <CalendarDays size={22} /> When

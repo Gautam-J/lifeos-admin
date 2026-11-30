@@ -38,12 +38,12 @@ export function Screen({
   return (
     <div className="mx-auto max-w-2xl pt-[calc(env(safe-area-inset-top)+12px)] pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)] pb-[calc(env(safe-area-inset-bottom)+88px)]">
       <div className="flex items-center">
-        <Link to="/" aria-label="Back" className="grid size-11 place-items-center rounded-full bg-[#1c1d21] min-[900px]:hidden">
+        <Link to="/" aria-label="Back" className="grid size-11 place-items-center rounded-full bg-bg1 min-[900px]:hidden">
           <ChevronLeft size={26} />
         </Link>
         <div className="ml-auto">
           {selection?.on ? (
-            <button type="button" onClick={selection.stop} className="h-11 rounded-full bg-[#4a80ec] px-5 text-[17px] font-semibold active:bg-[#3d6fd6]">
+            <button type="button" onClick={selection.stop} className="h-11 rounded-full bg-blue px-5 text-[17px] font-semibold text-bg0 active:brightness-90">
               Done
             </button>
           ) : (

@@ -20,7 +20,7 @@ export default function Search() {
   const { data } = useQuery({ ...searchQuery(q), enabled: q !== '', placeholderData: keepPreviousData })
   const [rows, keep] = useKeep(q ? data : [])
   return (
-    <Screen title="Quick Find" icon={<SearchIcon size={26} color="#8b8f97" className="shrink-0" />}>
+    <Screen title="Quick Find" icon={<SearchIcon size={26} color="var(--color-grey1)" className="shrink-0" />}>
       <input
         ref={field}
         type="search"
@@ -30,11 +30,11 @@ export default function Search() {
         enterKeyHint="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="mt-4 h-[39px] w-full rounded-full bg-[#1f2228] px-4 text-[17px] outline-none placeholder:text-[#8b8f97] focus-visible:ring-2 focus-visible:ring-[#4a80ec]"
+        className="mt-4 h-[39px] w-full rounded-full bg-bg1 px-4 text-[17px] outline-none placeholder:text-grey1 focus-visible:ring-2 focus-visible:ring-blue"
       />
       <div className="mt-5">
         <KeepProvider value={keep}>{rows && <TodoList todos={rows} />}</KeepProvider>
-        {q && data?.length === 0 && <p className="mt-6 text-center text-[#8b8f97]">No to-dos match.</p>}
+        {q && data?.length === 0 && <p className="mt-6 text-center text-grey1">No to-dos match.</p>}
       </div>
     </Screen>
   )

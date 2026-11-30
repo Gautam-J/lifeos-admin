@@ -12,7 +12,7 @@ import { RepeatSheet } from './RepeatSheet'
 import { TodoCheckbox } from './TodoCheckbox'
 import { WhenSheet } from './WhenSheet'
 
-const ICON = '#878e9b'
+const ICON = 'var(--color-grey1)'
 const iconButton = 'grid size-11 place-items-center rounded-full active:bg-white/10'
 
 // A text of the card, edited in place. draft is null until it is edited, so
@@ -79,12 +79,12 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
 
   return (
     <>
-      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-20 bg-black/60" />
+      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-20 bg-bg-dim/60" />
       <section
         ref={ref}
         tabIndex={-1}
         aria-label={`To-do: ${todo.title}`}
-        data-card className="relative z-30 -mx-4 my-2 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3 outline-none"
+        data-card className="relative z-30 -mx-4 my-2 scroll-mb-24 rounded-2xl bg-bg1 px-4 pt-[9px] pb-3 outline-none"
       >
         <div className="flex items-start">
           <TodoCheckbox todo={todo} />
@@ -111,7 +111,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
           value={notes.value}
           onChange={(e) => notes.set(e.target.value)}
           onBlur={notes.save}
-          className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-[#717782] [field-sizing:content]"
+          className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-grey1 [field-sizing:content]"
         />
         {checklist && <Checklist todo={todo} startAdding={checklist === 'adding'} />}
         <div className="mt-[35px] ml-[34px] flex items-end gap-2">
@@ -150,11 +150,11 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
                 type="button"
                 aria-label={`Deadline ${deadline.date}, ${deadline.long}`}
                 onClick={() => setSheet('deadline')}
-                className={`flex h-11 items-center gap-1.5 ${late ? 'text-[#ff453a]' : ''}`}
+                className={`flex h-11 items-center gap-1.5 ${late ? 'text-red' : ''}`}
               >
                 <Flag size={17} fill="currentColor" />
                 {deadline.date}
-                <span className={`ml-1 ${late ? '' : 'text-[#8e8e93]'}`}>{deadline.long}</span>
+                <span className={`ml-1 ${late ? '' : 'text-grey2'}`}>{deadline.long}</span>
               </button>
             )}
             {(tpl || todo.repeat_of != null) && <RepeatLine todo={todo} onEdit={() => setSheet('repeat')} onStop={close} />}
@@ -178,7 +178,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
         <div
           role="toolbar"
           aria-label="To-do actions"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+14px)] left-1/2 z-30 flex h-[50px] -translate-x-1/2 items-center rounded-full border border-white/10 bg-[#3a3f4a] px-1.5 text-[17px] font-semibold shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[calc(50%+160px)]"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+14px)] left-1/2 z-30 flex h-[50px] -translate-x-1/2 items-center rounded-full border border-white/10 bg-bg3 px-1.5 text-[17px] font-semibold shadow-[0_4px_14px_rgba(0,0,0,0.5)] min-[900px]:left-[calc(50%+160px)]"
         >
           <button type="button" onClick={() => setSheet('move')} className="flex h-11 items-center gap-1.5 rounded-full px-3 active:bg-white/10">
             <ArrowRight size={22} strokeWidth={2} />

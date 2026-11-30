@@ -23,7 +23,7 @@ export default function TodoLink({ id }: { id: number }) {
     <Screen title={name ? LIST_TITLES[name] : missing(error) ? 'To-Do' : ''} icon={name && <ListIcon name={name} size={28} />}>
       <div className="mt-5">
         <KeepProvider value={keep}>{rows && <TodoList todos={rows} />}</KeepProvider>
-        {missing(error) && <p className="mt-6 text-[#8b8f97]">This to-do doesn't exist.</p>}
+        {missing(error) && <p className="mt-6 text-grey1">This to-do doesn't exist.</p>}
       </div>
     </Screen>
   )

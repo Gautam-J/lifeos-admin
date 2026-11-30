@@ -18,7 +18,7 @@ export function AreaPicker({ value, onPick }: { value: number | null; onPick(id:
       {data?.areas.map((a) => (
         <SheetRow
           key={a.id}
-          icon={<Box size={24} color="#90c6ac" strokeWidth={1.75} />}
+          icon={<Box size={24} color="var(--color-aqua)" strokeWidth={1.75} />}
           label={a.name}
           checked={value === a.id}
           onClick={() => onPick(a.id)}
@@ -71,17 +71,17 @@ export function NewPlaceSheet({ kind, onClose }: { kind: 'area' | 'project'; onC
           value={name}
           onChange={(e) => setName(e.target.value)}
           enterKeyHint="done"
-          className="h-11 shrink-0 rounded-lg bg-[#1f2228] px-3 text-[17px] text-white outline-none placeholder:text-[#6e7178] focus-visible:ring-2 focus-visible:ring-[#4a80ec]"
+          className="h-11 shrink-0 rounded-lg bg-bg3 px-3 text-[17px] text-fg0 outline-none placeholder:text-grey1 focus-visible:ring-2 focus-visible:ring-blue"
         />
         {kind === 'project' && (
-          <div className="mt-3 min-h-0 overflow-y-auto border-t border-[#565c64] pt-2">
+          <div className="mt-3 min-h-0 overflow-y-auto border-t border-bg3 pt-2">
             <AreaPicker value={area} onPick={setArea} />
           </div>
         )}
         <button
           type="submit"
           disabled={!name.trim() || isPending}
-          className="mt-4 h-11 shrink-0 rounded-full bg-[#4a80ec] font-semibold active:bg-[#3d6fd6] disabled:opacity-40"
+          className="mt-4 h-11 shrink-0 rounded-full bg-blue font-semibold text-bg0 active:brightness-90 disabled:opacity-40"
         >
           Create
         </button>

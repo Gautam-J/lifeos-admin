@@ -117,7 +117,7 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
       <ul aria-label="Checklist">
         <SortableList items={data?.checklist ?? []} id={(i) => i.id} onReorder={reorder} handle>
           {(item, drag) => (
-            <li ref={drag.ref} style={drag.style} className={`flex items-center border-b border-white/10 ${drag.dragging ? 'bg-[#2a2d33]' : ''}`}>
+            <li ref={drag.ref} style={drag.style} className={`flex items-center border-b border-white/10 ${drag.dragging ? 'bg-bg3' : ''}`}>
               {/* a new item waits for its id before it can change */}
               <button
                 type="button"
@@ -128,7 +128,7 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
                 onClick={() => mutate({ type: 'set', item, patch: { done: !item.done } })}
                 className="-ml-[14px] grid size-11 shrink-0 place-items-center"
               >
-                <span className={`grid size-[15px] place-items-center rounded-full border-[1.5px] ${item.done ? 'border-[#4a80ec] bg-[#4a80ec]' : 'border-[#6f737b]'}`}>
+                <span className={`grid size-[15px] place-items-center rounded-full border-[1.5px] ${item.done ? 'border-green bg-green text-bg0' : 'border-bg5'}`}>
                   {item.done && <Check size={10} strokeWidth={4} />}
                 </span>
               </button>
@@ -138,7 +138,7 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
                   type="button"
                   aria-label={`Delete ${item.title}`}
                   onClick={() => mutate({ type: 'delete', item })}
-                  className="grid size-11 shrink-0 place-items-center text-[#8b8f97]"
+                  className="grid size-11 shrink-0 place-items-center text-grey1"
                 >
                   <X size={16} />
                 </button>
@@ -148,7 +148,7 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
                 aria-label={`Reorder ${item.title}`}
                 disabled={item.id < 0}
                 {...drag.handleProps}
-                className="drag-row -mr-3 grid size-11 shrink-0 place-items-center rounded-lg text-[#8b8f97] outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec]"
+                className="drag-row -mr-3 grid size-11 shrink-0 place-items-center rounded-lg text-grey1 outline-none focus-visible:ring-2 focus-visible:ring-blue"
               >
                 <Menu size={16} />
               </button>
@@ -168,11 +168,11 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
             add()
             setAdding(false)
           }}
-          className="h-11 w-full bg-transparent text-[16px] outline-none placeholder:text-[#717782]"
+          className="h-11 w-full bg-transparent text-[16px] outline-none placeholder:text-grey1"
           placeholder="New item"
         />
       ) : (
-        <button type="button" aria-label="Add checklist item" onClick={() => setAdding(true)} className="-ml-[14px] grid size-11 place-items-center text-[#8b8f97]">
+        <button type="button" aria-label="Add checklist item" onClick={() => setAdding(true)} className="-ml-[14px] grid size-11 place-items-center text-grey1">
           <Plus size={18} />
         </button>
       )}
@@ -198,7 +198,7 @@ function Title({ item, onFocus, onRename }: { item: ChecklistItem; onFocus(): vo
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       onBlur={save}
-      className={`h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none ${item.done ? 'text-[#8b8f97] line-through' : ''}`}
+      className={`h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none ${item.done ? 'text-grey0 line-through' : ''}`}
     />
   )
 }

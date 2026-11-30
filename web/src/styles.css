@@ -2,6 +2,27 @@
 
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+
+  /* Gruvbox Material, dark, hard (sainnhe/gruvbox-material). */
+  --color-bg-dim: #141617;
+  --color-bg0: #1d2021;
+  --color-bg1: #282828;
+  --color-bg3: #3c3836;
+  --color-bg5: #504945;
+  --color-bg-visual-blue: #2e3b3b;
+  --color-bg-visual-red: #442e2d;
+  --color-fg0: #d4be98;
+  --color-fg1: #ddc7a1;
+  --color-grey0: #7c6f64;
+  --color-grey1: #928374;
+  --color-grey2: #a89984;
+  --color-red: #ea6962;
+  --color-orange: #e78a4e;
+  --color-yellow: #d8a657;
+  --color-green: #a9b665;
+  --color-aqua: #89b482;
+  --color-blue: #7daea3;
+  --color-purple: #d3869b;
 }
 
 :root {
@@ -13,8 +34,8 @@ body,
 #root {
   min-height: 100%;
   margin: 0;
-  background: #000;
-  color: #e8e9ec;
+  background: var(--color-bg0);
+  color: var(--color-fg0);
 }
 
 body {

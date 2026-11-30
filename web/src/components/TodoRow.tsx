@@ -39,7 +39,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
   return (
     <div
       onClick={selectable ? () => sel.toggle(todo.id) : undefined}
-      className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-[#23396f]' : ''}`}
+      className={`drag-row flex min-h-11 items-center rounded-lg ${selected ? 'bg-bg-visual-blue' : ''}`}
     >
       {selecting ? (
         <span inert className="pointer-events-none contents">
@@ -53,9 +53,9 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
         data-todo={todo.id}
         aria-pressed={selectable ? selected : undefined}
         onClick={selecting ? undefined : onOpen} // in selection mode the row's click selects
-        className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-[3px] text-left ${closed ? 'text-[#8e8e93]' : ''}`}
+        className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-[3px] text-left ${closed ? 'text-grey0' : ''}`}
       >
-        {badge && <span className="shrink-0 rounded-[6px] bg-[#2a2c31] px-1.5 text-[15px] leading-6 text-[#9a9ca3] tabular-nums">{badge}</span>}
+        {badge && <span className="shrink-0 rounded-[6px] bg-bg3 px-1.5 text-[15px] leading-6 text-grey2 tabular-nums">{badge}</span>}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-[17px] leading-[22px]">
             {todo.repeat && (
@@ -71,7 +71,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
               </span>
             )}
             <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
-            <span className="flex shrink-0 items-center gap-1 text-[#8e8e93]">
+            <span className="flex shrink-0 items-center gap-1 text-grey2">
               {todo.repeat_of != null && (
                 <>
                   <RotateCw size={12} strokeWidth={2.5} />
@@ -98,18 +98,18 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
               )}
             </span>
             {deadline && (
-              <span className={`ml-auto flex shrink-0 items-center gap-1 pl-1 text-[14px] ${deadline.late && !closed ? 'text-[#ff453a]' : 'text-[#8e8e93]'}`}>
+              <span className={`ml-auto flex shrink-0 items-center gap-1 pl-1 text-[14px] ${deadline.late && !closed ? 'text-red' : 'text-grey2'}`}>
                 <Flag size={13} fill="currentColor" />
                 <span className="sr-only">, deadline </span>
                 {deadline.short}
               </span>
             )}
           </span>
-          {place && <span className="block truncate text-[14px] leading-[18px] text-[#8e8e93]">{place}</span>}
+          {place && <span className="block truncate text-[14px] leading-[18px] text-grey2">{place}</span>}
         </span>
         {selectable && (
-          <span aria-hidden="true" className={`mr-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-[#4a80ec]' : 'border-[#5a5d63]'}`}>
-            {selected && <span className="size-3.5 rounded-full bg-[#4a80ec]" />}
+          <span aria-hidden="true" className={`mr-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-blue' : 'border-bg5'}`}>
+            {selected && <span className="size-3.5 rounded-full bg-blue" />}
           </span>
         )}
       </button>
@@ -118,7 +118,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
           type="button"
           aria-label={`Restore ${todo.title}`}
           onClick={() => act(todo, { type: 'restore' })}
-          className="-mr-3 h-11 shrink-0 px-3 text-[15px] text-[#6d9bf5]"
+          className="-mr-3 h-11 shrink-0 px-3 text-[15px] text-blue"
         >
           Restore
         </button>
@@ -157,7 +157,7 @@ export function TodoList({
       style={drag?.style}
       {...drag?.handleProps}
       inert={t.id < 0}
-      className={`rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec] ${drag?.dragging ? 'bg-[#1c1d21] shadow-lg shadow-black/60' : ''}`}
+      className={`rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue ${drag?.dragging ? 'bg-bg1 shadow-lg shadow-black/60' : ''}`}
     >
       {keep?.open === t.id ? (
         <TodoCard

@@ -16,8 +16,8 @@ const dayMonth = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5
 
 // The blue ↻ of a template (rows and card).
 export const RepeatIcon = () => (
-  <span aria-hidden="true" className="grid size-[17px] shrink-0 place-items-center rounded-full bg-[#4a80ec]">
-    <RotateCw size={11} strokeWidth={3} color="white" />
+  <span aria-hidden="true" className="grid size-[17px] shrink-0 place-items-center rounded-full bg-blue text-bg0">
+    <RotateCw size={11} strokeWidth={3} color="currentColor" />
   </span>
 )
 
@@ -40,7 +40,7 @@ export function RepeatLine({ todo, onEdit, onStop }: { todo: Todo; onEdit(): voi
     const t = template.data?.todo
     if (!t?.repeat || t.trashed) return null
     return (
-      <Link to={`/t/${t.id}`} className="flex min-h-11 items-center gap-1.5 text-[#8e8e93]">
+      <Link to={`/t/${t.id}`} className="flex min-h-11 items-center gap-1.5 text-grey2">
         <RotateCw size={15} aria-hidden="true" />
         Repeats {repeatText(t.repeat)}
       </Link>
@@ -64,8 +64,8 @@ export function RepeatLine({ todo, onEdit, onStop }: { todo: Todo; onEdit(): voi
           <RepeatIcon />
         </span>
         <span>
-          Repeat {repeatText(r)} <span className="text-[#8e8e93]">– {r.next_dates.map(dayMonth).join(', ')}, …</span>
-          {r.paused && <span className="text-[#8e8e93]"> · Paused</span>}
+          Repeat {repeatText(r)} <span className="text-grey2">– {r.next_dates.map(dayMonth).join(', ')}, …</span>
+          {r.paused && <span className="text-grey2"> · Paused</span>}
         </span>
       </HeaderMenu>
       <ConfirmSheet

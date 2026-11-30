@@ -2,8 +2,8 @@
   "name": "LifeOS",
   "short_name": "LifeOS",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#1d2021",
+  "theme_color": "#1d2021",
   "start_url": "/",
   "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
 }

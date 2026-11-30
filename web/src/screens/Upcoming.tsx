@@ -52,10 +52,10 @@ export default function Upcoming() {
                 {g.kind === 'day' ? (
                   <h2 className="mb-3 flex items-end gap-1.5 font-bold">
                     <span className="text-[30px] leading-none">{g.num}</span>
-                    <span className="flex-1 border-t border-[#3a3c42] pt-2 text-[17px] leading-none text-[#a1a3a9]">{g.label}</span>
+                    <span className="flex-1 border-t border-bg3 pt-2 text-[17px] leading-none text-grey2">{g.label}</span>
                   </h2>
                 ) : (
-                  <h2 className="mb-3 border-t border-[#3a3c42] pt-2 text-[17px] font-bold">{g.label}</h2>
+                  <h2 className="mb-3 border-t border-bg3 pt-2 text-[17px] font-bold">{g.label}</h2>
                 )}
                 {/* A row shown has a date: only the open card's row can lose it, and the card shows no badge. */}
                 <TodoList todos={todos} badge={(t) => dateBadge((t.start_on ?? t.due_on)!, g.kind)} />
@@ -63,7 +63,7 @@ export default function Upcoming() {
             ))}
           {paused.length > 0 && (
             <section aria-label="Paused" className="mt-[52px]">
-              <h2 className="mb-3 border-t border-[#3a3c42] pt-2 text-[17px] font-bold">Paused</h2>
+              <h2 className="mb-3 border-t border-bg3 pt-2 text-[17px] font-bold">Paused</h2>
               <TodoList todos={paused} />
             </section>
           )}

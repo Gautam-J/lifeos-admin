@@ -76,7 +76,7 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
             setFailed(false)
             setPages(pages + 1)
           }}
-          className="mt-2 h-11 w-full rounded-lg text-[17px] text-[#6d9bf5] active:bg-white/10 disabled:text-[#8e8e93]"
+          className="mt-2 h-11 w-full rounded-lg text-[17px] text-blue active:bg-white/10 disabled:text-grey2"
         >
           {loading ? 'Loading…' : failed ? 'Try again' : 'Load more'}
         </button>

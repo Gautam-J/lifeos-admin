@@ -17,7 +17,7 @@ export default function ProjectScreen({ id }: { id: number }) {
   return (
     <Screen
       title={place.title}
-      icon={<Circle size={26} color="#6e7178" strokeWidth={2} className="shrink-0" />}
+      icon={<Circle size={26} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />}
       target={{ kind: 'project', id }}
       menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}

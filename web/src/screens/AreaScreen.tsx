@@ -9,7 +9,6 @@ import { areaQuery } from '../queries'
 import { useSelection } from '../selection'
 import { KeepProvider, useKeep } from '../useAct'
 
-const GRAY = '#6e7178'
 
 // An area: its own to-dos, then each of its projects with its to-dos.
 export default function AreaScreen({ id }: { id: number }) {
@@ -22,7 +21,7 @@ export default function AreaScreen({ id }: { id: number }) {
   return (
     <Screen
       title={place.title}
-      icon={<Box size={28} color={GRAY} strokeWidth={1.75} className="shrink-0" />}
+      icon={<Box size={28} color="var(--color-aqua)" strokeWidth={1.75} className="shrink-0" />}
       target={{ kind: 'area', id }}
       menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}
@@ -36,9 +35,9 @@ export default function AreaScreen({ id }: { id: number }) {
             <h2>
               <Link
                 to={`/project/${project.id}`}
-                className="flex h-11 items-center gap-2.5 border-b border-[#26282d] text-[17px] font-semibold active:bg-white/10"
+                className="flex h-11 items-center gap-2.5 border-b border-bg1 text-[17px] font-semibold active:bg-white/10"
               >
-                <Circle size={20} color={GRAY} strokeWidth={2} className="shrink-0" />
+                <Circle size={20} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />
                 <span className="truncate">{project.name}</span>
               </Link>
             </h2>

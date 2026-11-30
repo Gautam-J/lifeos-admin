@@ -48,7 +48,7 @@ export function UndoBar() {
       {todo && (
         <div
           data-undo
-          className="pointer-events-auto flex h-[50px] items-center justify-between rounded-full bg-[#3a3f4a] pr-1.5 pl-5 text-[15px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
+          className="pointer-events-auto flex h-[50px] items-center justify-between rounded-full bg-bg3 pr-1.5 pl-5 text-[15px] text-fg0 shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
         >
           {Array.isArray(todo) ? `Moved ${todo.length} to Trash` : 'Moved to Trash'}
           <button
@@ -60,7 +60,7 @@ export function UndoBar() {
               if (Array.isArray(todo)) actMany(todo, { type: 'restore' })
               else act(todo, { type: 'restore' })
             }}
-            className="h-10 rounded-full px-4 font-semibold text-[#6d9bf5] active:bg-white/10"
+            className="h-10 rounded-full px-4 font-semibold text-blue active:bg-white/10"
           >
             Undo
           </button>

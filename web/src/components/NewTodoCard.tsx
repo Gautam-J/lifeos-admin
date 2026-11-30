@@ -124,16 +124,16 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
 
   return (
     <>
-      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-20 bg-black/60" />
+      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-20 bg-bg-dim/60" />
       <section
         aria-label="New To-Do"
         onKeyDown={(e) => e.key === 'Escape' && close()}
         data-card
-        className="relative z-30 -mx-4 mt-5 scroll-mb-24 rounded-2xl bg-[#1f2226] px-4 pt-[9px] pb-3"
+        className="relative z-30 -mx-4 mt-5 scroll-mb-24 rounded-2xl bg-bg1 px-4 pt-[9px] pb-3"
       >
         <div className="flex items-start">
           <span aria-hidden="true" className="-mr-1 -ml-[11px] grid size-11 shrink-0 place-items-center">
-            <span className="size-4 rounded-[4px] border-[1.5px] border-[#5d6067]" />
+            <span className="size-4 rounded-[4px] border-[1.5px] border-bg5" />
           </span>
           <textarea
             ref={ref}
@@ -151,7 +151,7 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
               e.currentTarget.blur()
               onDone()
             }}
-            className="mt-[11px] min-w-0 flex-1 resize-none bg-transparent text-[17px] leading-[22px] outline-none placeholder:text-[#717782] [field-sizing:content]"
+            className="mt-[11px] min-w-0 flex-1 resize-none bg-transparent text-[17px] leading-[22px] outline-none placeholder:text-grey1 [field-sizing:content]"
           />
         </div>
         <textarea
@@ -160,7 +160,7 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
           rows={1}
           value={back?.notes ?? notes}
           onChange={(e) => change('notes', e.target.value)}
-          className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-[#717782] [field-sizing:content]"
+          className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-grey1 [field-sizing:content]"
         />
         <div className="mt-[35px] ml-[34px] flex h-11 items-center gap-1.5 text-[16px]">
           {target.kind === 'today' && (

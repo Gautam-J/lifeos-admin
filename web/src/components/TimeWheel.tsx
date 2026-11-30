@@ -47,7 +47,7 @@ export function Column({
         e.preventDefault()
         pick(index + step)
       }}
-      className={`relative h-[220px] ${width} snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,#000_35%,#000_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-[#6d9bf5]`}
+      className={`relative h-[220px] ${width} snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,#000_35%,#000_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-blue`}
     >
       {options.map((o, i) => (
         <div
@@ -56,7 +56,7 @@ export function Column({
           role="option"
           aria-selected={i === index}
           onClick={() => pick(i)}
-          className={`grid h-11 snap-center place-items-center tabular-nums ${i === index ? 'text-[24px] text-white' : 'text-[20px] text-[#8e8e93]'}`}
+          className={`grid h-11 snap-center place-items-center tabular-nums ${i === index ? 'text-[24px] text-fg0' : 'text-[20px] text-grey1'}`}
         >
           {o}
         </div>
@@ -70,11 +70,11 @@ export function TimeWheel({ value, onSet, onCancel }: { value: string | null; on
   const start = value ?? `${HOURS[(Number(timeOfDay(new Date().toISOString()).slice(0, 2)) + 1) % 24]}:00`
   const [hour, setHour] = useState(Number(start.slice(0, 2)))
   const [minute, setMinute] = useState(Math.floor(Number(start.slice(3, 5)) / 5))
-  const button = 'h-11 flex-1 rounded-full bg-[#4b5058] text-[17px] font-semibold active:bg-[#5a5f68]'
+  const button = 'h-11 flex-1 rounded-full bg-bg5 text-[17px] font-semibold active:bg-grey0'
   return (
-    <div role="group" aria-label="Reminder time" className="rounded-[28px] bg-[#31353b] p-4 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
+    <div role="group" aria-label="Reminder time" className="rounded-[28px] bg-bg3 p-4 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
       <div className="relative flex justify-center gap-6">
-        <div aria-hidden="true" className="absolute inset-x-0 top-[88px] h-11 rounded-full bg-[#505358]" />
+        <div aria-hidden="true" className="absolute inset-x-0 top-[88px] h-11 rounded-full bg-bg5" />
         <Column label="Hour" options={HOURS} index={hour} onChange={setHour} autoFocus />
         <Column label="Minute" options={MINUTES} index={minute} onChange={setMinute} />
       </div>

@@ -6,7 +6,7 @@ import { ListIcon } from './ListIcon'
 import { Sheet, SheetRow } from './Sheet'
 import { TimeWheel } from './TimeWheel'
 
-const GRAY = '#8b8f97'
+const GRAY = 'var(--color-grey1)'
 
 // 4 weeks from the Sunday of this week, as in Things: today is a star, the
 // 1st of a month and the chosen day show their month, past days are blank,
@@ -18,7 +18,7 @@ export function Calendar({ selected, onPick }: { selected: string | null; onPick
   return (
     <div className="grid grid-cols-7 text-center">
       {WEEKDAYS.map((w) => (
-        <div key={w} aria-hidden="true" className="pb-1.5 text-[13px] font-semibold text-[#6f737b]">
+        <div key={w} aria-hidden="true" className="pb-1.5 text-[13px] font-semibold text-grey1">
           {w.slice(0, 3)}
         </div>
       ))}
@@ -49,7 +49,7 @@ export function Calendar({ selected, onPick }: { selected: string | null; onPick
             onClick={() => onPick(d)}
             className="grid h-[45px] place-items-center"
           >
-            <span className={`grid size-[42px] place-items-center rounded-full ${chosen ? 'ring-2 ring-[#4a80ec]' : ''}`}>
+            <span className={`grid size-[42px] place-items-center rounded-full ${chosen ? 'ring-2 ring-blue' : ''}`}>
               {d === today ? (
                 <Star size={18} fill={GRAY} stroke="none" />
               ) : num === 1 || chosen ? (
@@ -101,12 +101,12 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: 
           <SheetRow icon={<ListIcon name="someday" size={24} />} label="Someday" checked={when === 'Someday'} onClick={() => onPick({ type: 'when', kind: 'someday' })} />
         </div>
         {time ? (
-          <div className="mt-2 flex h-[52px] items-center gap-3 border-t border-[#565c64] pt-2">
+          <div className="mt-2 flex h-[52px] items-center gap-3 border-t border-bg3 pt-2">
             <span className="grid w-7 place-items-center">
-              <Bell size={22} fill="#c7cad1" stroke="#c7cad1" />
+              <Bell size={22} fill="var(--color-grey2)" stroke="var(--color-grey2)" />
             </span>
             <span className="flex-1">Reminder</span>
-            <button type="button" aria-label={`Reminder ${time}, change`} onClick={() => setWheel(true)} className="h-11 px-1 text-[#6d9bf5]">
+            <button type="button" aria-label={`Reminder ${time}, change`} onClick={() => setWheel(true)} className="h-11 px-1 text-blue">
               {time}
             </button>
             <button
@@ -115,11 +115,11 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: 
               onClick={() => onPick({ type: 'remind', time: null })}
               className="-mr-2.5 grid size-11 place-items-center"
             >
-              <CircleX size={24} fill="#8b8f97" stroke="#2d3137" />
+              <CircleX size={24} fill="var(--color-grey1)" stroke="var(--color-bg1)" />
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setWheel(true)} className="mt-1 flex h-11 w-full items-center gap-3 text-[#8b8f97] active:bg-white/10">
+          <button type="button" onClick={() => setWheel(true)} className="mt-1 flex h-11 w-full items-center gap-3 text-grey1 active:bg-white/10">
             <span className="grid w-7 place-items-center">
               <Plus size={24} />
             </span>
@@ -128,7 +128,7 @@ export function WhenSheet({ todo, open, onClose, onPick }: { todo?: Todo; open: 
         )}
       </div>
       <div className="shrink-0 px-4 pt-4 pb-4">
-        <button type="button" onClick={() => onPick({ type: 'when', kind: 'clear' })} className="h-11 w-full rounded-full bg-[#c33b5b] font-semibold active:bg-[#a83250]">
+        <button type="button" onClick={() => onPick({ type: 'when', kind: 'clear' })} className="h-11 w-full rounded-full bg-bg-visual-red font-semibold text-red active:bg-bg3">
           Clear
         </button>
       </div>

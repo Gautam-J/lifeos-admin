@@ -26,7 +26,7 @@ export function HeaderMenu({ items, up = false, className, children }: { items: 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={className ?? 'grid size-11 place-items-center rounded-full bg-[#1c1d21] active:bg-white/10'}
+        className={className ?? 'grid size-11 place-items-center rounded-full bg-bg1 active:bg-white/10'}
       >
         {children ?? <Ellipsis size={24} />}
       </button>
@@ -41,7 +41,7 @@ export function HeaderMenu({ items, up = false, className, children }: { items: 
               e.stopPropagation() // Esc closes the menu only, not the card around it
               close()
             }}
-            className={`absolute right-0 z-50 w-[240px] rounded-[22px] bg-[#2d3137] py-2 text-[17px] text-white shadow-[0_8px_40px_rgba(0,0,0,0.6)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
+            className={`absolute right-0 z-50 w-[240px] rounded-[22px] bg-bg1 py-2 text-[17px] text-fg0 shadow-[0_8px_40px_rgba(0,0,0,0.6)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
           >
             {items.map((it) => (
               <button
@@ -54,7 +54,7 @@ export function HeaderMenu({ items, up = false, className, children }: { items: 
                 }}
                 className="flex h-11 w-full items-center gap-3 px-5 text-left active:bg-white/10"
               >
-                {it.icon && <span className="grid w-6 shrink-0 place-items-center text-[#6d9bf5]">{it.icon}</span>}
+                {it.icon && <span className="grid w-6 shrink-0 place-items-center text-blue">{it.icon}</span>}
                 {it.label}
               </button>
             ))}

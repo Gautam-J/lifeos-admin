@@ -34,7 +34,7 @@ function Layout() {
   return (
     <>
       <aside
-        className={`${home ? '' : 'hidden'} min-[900px]:fixed min-[900px]:inset-y-0 min-[900px]:block min-[900px]:w-[320px] min-[900px]:overflow-y-auto min-[900px]:border-r min-[900px]:border-[#1f2125]`}
+        className={`${home ? '' : 'hidden'} min-[900px]:fixed min-[900px]:inset-y-0 min-[900px]:block min-[900px]:w-[320px] min-[900px]:overflow-y-auto min-[900px]:border-r min-[900px]:border-bg1`}
       >
         <Home />
       </aside>

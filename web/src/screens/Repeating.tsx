@@ -29,7 +29,7 @@ export default function Repeating() {
     <Screen title="Repeating" icon={<ListIcon name="repeating" size={28} />}>
       <div className="mt-5">
         <KeepProvider value={keep}>
-          {rows?.length === 0 && <p className="text-[17px] text-[#8e8e93]">No repeating to-dos</p>}
+          {rows?.length === 0 && <p className="text-[17px] text-grey2">No repeating to-dos</p>}
           {rows &&
             groupByPlace(rows, sidebar).map((g) =>
               g.kind === 'none' ? (

@@ -12,7 +12,7 @@ function Row({ icon, title, line, onClick }: { icon: ReactNode; title: string; l
       <span className="grid h-6 w-7 shrink-0 place-items-center">{icon}</span>
       <span>
         <span className="block">{title}</span>
-        <span className="block text-[15px] leading-5 text-[#8e8e93]">{line}</span>
+        <span className="block text-[15px] leading-5 text-grey2">{line}</span>
       </span>
     </button>
   )
@@ -40,13 +40,13 @@ export function NewMenu({ open, onClose }: { open: boolean; onClose(): void }) {
             onClick={() => pick(() => navigate('/inbox', { state: { add: true } }))}
           />
           <Row
-            icon={<ChartPie size={24} color="#6d9bf5" strokeWidth={2} />}
+            icon={<ChartPie size={24} color="var(--color-blue)" strokeWidth={2} />}
             title="New Project"
             line="Define a goal, then work towards it one to-do at a time."
             onClick={() => pick(() => setPlace('project'))}
           />
           <Row
-            icon={<Box size={24} color="#90c6ac" strokeWidth={1.75} />}
+            icon={<Box size={24} color="var(--color-aqua)" strokeWidth={1.75} />}
             title="New Area"
             line="Group projects and to-dos based on different responsibilities, such as Family or Work."
             onClick={() => pick(() => setPlace('area'))}

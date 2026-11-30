@@ -19,11 +19,11 @@ export function ConfirmSheet({
   return (
     <Sheet title={title} open={open} onClose={onClose}>
       <div className="px-5 pb-5">
-        <p className="text-center text-[#c7cad1]">{message}</p>
+        <p className="text-center text-fg0">{message}</p>
         <button
           type="button"
           onClick={onConfirm}
-          className="mt-5 h-11 w-full rounded-full bg-[#4a80ec] font-semibold active:bg-[#3d6fd6]"
+          className="mt-5 h-11 w-full rounded-full bg-blue font-semibold text-bg0 active:brightness-90"
         >
           {confirm}
         </button>

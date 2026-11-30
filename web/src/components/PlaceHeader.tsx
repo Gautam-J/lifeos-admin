@@ -7,14 +7,14 @@ import { Link } from 'react-router'
 export function PlaceHeader({ kind, id, name }: { kind: 'area' | 'project'; id: number; name: string }) {
   return (
     <h2>
-      <Link to={`/${kind}/${id}`} className="flex h-11 items-center gap-2 border-b border-[#3a3c42] text-[17px] font-bold active:bg-white/10">
+      <Link to={`/${kind}/${id}`} className="flex h-11 items-center gap-2 border-b border-bg3 text-[17px] font-bold active:bg-white/10">
         {kind === 'area' ? (
-          <Box size={20} color="#7fc8b0" strokeWidth={1.75} className="shrink-0" />
+          <Box size={20} color="var(--color-aqua)" strokeWidth={1.75} className="shrink-0" />
         ) : (
-          <Circle size={20} color="#6e7178" strokeWidth={2} className="shrink-0" />
+          <Circle size={20} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />
         )}
         <span className="truncate">{name}</span>
-        <ChevronRight size={18} color="#6e7178" className="-ml-1 shrink-0" />
+        <ChevronRight size={18} color="var(--color-grey1)" className="-ml-1 shrink-0" />
       </Link>
     </h2>
   )

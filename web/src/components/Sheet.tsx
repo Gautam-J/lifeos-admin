@@ -30,7 +30,7 @@ export function Sheet({
   return (
     <Drawer.Root open={open} onOpenChange={(o) => !o && onClose()} handleOnly autoFocus>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/50" />
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-bg-dim/50" />
         <Drawer.Content
           aria-describedby={undefined}
           onEscapeKeyDown={onEscape}
@@ -38,13 +38,13 @@ export function Sheet({
           // Slide in from below the screen, not from just below the card; no
           // ::after (vaul's cover for a drag past the bottom edge of a full-width sheet).
           style={{ '--initial-transform': '100vh' } as CSSProperties}
-          className="fixed after:hidden inset-x-[22px] bottom-[calc(env(safe-area-inset-bottom)+22px)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-44px)] flex-col rounded-[30px] bg-[#2d3137] text-[17px] text-white shadow-[0_8px_40px_rgba(0,0,0,0.6)] outline-none min-[900px]:inset-0 min-[900px]:m-auto min-[900px]:h-fit min-[900px]:w-[360px]"
+          className="fixed after:hidden inset-x-[22px] bottom-[calc(env(safe-area-inset-bottom)+22px)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-44px)] flex-col rounded-[30px] bg-bg1 text-[17px] text-fg0 shadow-[0_8px_40px_rgba(0,0,0,0.6)] outline-none min-[900px]:inset-0 min-[900px]:m-auto min-[900px]:h-fit min-[900px]:w-[360px]"
         >
           <div className="relative grid h-[68px] shrink-0 place-items-center">
             <Drawer.Title className="font-semibold">{title}</Drawer.Title>
             {buttons ?? (
-              <Drawer.Close aria-label="Close" className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-[#464a51] active:bg-[#54585f]">
-                <X size={24} strokeWidth={2} color="#dcdfe5" />
+              <Drawer.Close aria-label="Close" className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-bg3 active:bg-bg5">
+                <X size={24} strokeWidth={2} color="var(--color-fg0)" />
               </Drawer.Close>
             )}
           </div>
@@ -68,6 +68,6 @@ export function SheetRow({ icon, label, checked, onClick }: { icon: ReactNode; l
 
 const Check = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="shrink-0">
-    <path d="M5 12.5l4.5 4.5L19 6.5" fill="none" stroke="#6d9bf5" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M5 12.5l4.5 4.5L19 6.5" fill="none" stroke="var(--color-blue)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )

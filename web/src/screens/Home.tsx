@@ -13,17 +13,17 @@ import { sidebarQuery } from '../queries'
 import { useReorder } from '../useReorder'
 
 const GROUPS: ListName[][] = [['inbox'], ['today', 'upcoming', 'anytime', 'someday'], ['logbook', 'trash']]
-const GRAY = '#6e7178'
+const GRAY = 'var(--color-grey1)'
 // A row: 44 px touch target, icons 28 px from the screen edge, as in Things; the iOS body size, 17 px.
 const row = 'flex h-11 items-center rounded-lg px-[10px] text-[17px] active:bg-white/10 aria-[current=page]:bg-white/10'
 // What a long press drags (no iOS menu; a ring for the keyboard), and its look while dragged.
-const grab = 'drag-row rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec]'
-const lift = 'bg-[#1c1d21] shadow-lg shadow-black/60'
+const grab = 'drag-row rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-blue'
+const lift = 'bg-bg1 shadow-lg shadow-black/60'
 
 function ProjectRow({ p }: { p: Project }) {
   return (
     <NavLink to={`/project/${p.id}`} className={`${row} gap-2.5`}>
-      <Circle size={23} color={GRAY} strokeWidth={2} className="shrink-0" />
+      <Circle size={23} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />
       <span className="truncate">{p.name}</span>
     </NavLink>
   )
@@ -48,7 +48,7 @@ export default function Home() {
       <Link
         to="/search"
         onClick={primeKeyboard}
-        className="flex h-[39px] items-center justify-center gap-1.5 rounded-full bg-[#1f2228] text-[17px] text-[#8b8f97] active:bg-[#2a2e35]"
+        className="flex h-[39px] items-center justify-center gap-1.5 rounded-full bg-bg1 text-[17px] text-grey1 active:bg-bg3"
       >
         <Search size={19} strokeWidth={2.2} />
         Quick Find
@@ -62,7 +62,7 @@ export default function Home() {
                 <NavLink to={`/${name}`} className={`${row} gap-1.5`}>
                   <ListIcon name={name} />
                   <span className="flex-1 font-semibold">{LIST_TITLES[name]}</span>
-                  {(name === 'today' || name === 'inbox') && !!data?.[name] && <span className="text-[#8b8f97]">{data[name]}</span>}
+                  {(name === 'today' || name === 'inbox') && !!data?.[name] && <span className="text-grey1">{data[name]}</span>}
                 </NavLink>
               </li>
             ))}
@@ -77,7 +77,7 @@ export default function Home() {
             setAskable(false)
             void askBadge().catch(() => {})
           }}
-          className="mt-4 flex min-h-11 w-full items-center rounded-lg px-[10px] text-left text-[15px] text-[#6d9bf5] active:bg-white/10"
+          className="mt-4 flex min-h-11 w-full items-center rounded-lg px-[10px] text-left text-[15px] text-blue active:bg-white/10"
         >
           Show the Today count on the app icon
         </button>
@@ -85,7 +85,7 @@ export default function Home() {
 
       {/* Areas and projects drag (decision 17): an area with its projects, a project within its area. */}
       {data && data.projects.length > 0 && (
-        <ul aria-label="Projects" className="mt-4 border-t border-[#26282d] pt-4">
+        <ul aria-label="Projects" className="mt-4 border-t border-bg1 pt-4">
           <SortableList items={data.projects} id={(p) => p.id} onReorder={reorderProjects}>
             {(p, drag) => (
               <li ref={drag.ref} style={drag.style} {...drag.handleProps} className={`${grab} ${drag.dragging ? lift : ''}`}>
@@ -100,10 +100,10 @@ export default function Home() {
         {(a, drag) => {
           const open = !collapsed.has(a.id)
           return (
-            <section ref={drag.ref} style={drag.style} aria-label={a.name} className={`mt-4 border-t border-[#26282d] pt-4 ${drag.dragging ? `rounded-lg ${lift}` : ''}`}>
+            <section ref={drag.ref} style={drag.style} aria-label={a.name} className={`mt-4 border-t border-bg1 pt-4 ${drag.dragging ? `rounded-lg ${lift}` : ''}`}>
               <div {...drag.handleProps} className={`flex items-center ${grab}`}>
                 <NavLink to={`/area/${a.id}`} className={`${row} min-w-0 flex-1 gap-2`}>
-                  <Box size={23} color={GRAY} strokeWidth={1.75} className="shrink-0" />
+                  <Box size={23} color="var(--color-aqua)" strokeWidth={1.75} className="shrink-0" />
                   <span className="truncate font-semibold">{a.name}</span>
                 </NavLink>
                 {a.projects.length > 0 ? (
@@ -141,7 +141,7 @@ export default function Home() {
       <button
         type="button"
         onClick={() => setAdding(true)}
-        className={`${row} mt-4 hidden w-full gap-2.5 border-t border-[#26282d] text-[#8b8f97] min-[900px]:flex`}
+        className={`${row} mt-4 hidden w-full gap-2.5 border-t border-bg1 text-grey1 min-[900px]:flex`}
       >
         <Plus size={23} strokeWidth={1.75} className="shrink-0" />
         New

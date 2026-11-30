@@ -37,7 +37,7 @@ function TitleField({ value, onSave, onDone }: { value: string; onSave(name: str
         else if (e.key === 'Escape') finish(false)
       }}
       enterKeyHint="done"
-      className="min-w-0 flex-1 border-b-2 border-[#4a80ec] bg-transparent font-bold text-white outline-none"
+      className="min-w-0 flex-1 border-b-2 border-blue bg-transparent font-bold text-fg0 outline-none"
     />
   )
 }

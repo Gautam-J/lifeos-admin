@@ -22,10 +22,10 @@ export function TodoCheckbox({ todo }: { todo: Todo }) {
       {/* An open Someday to-do has a dashed box, as in Things. */}
       <span
         data-someday={someday || undefined}
-        className={`grid size-4 place-items-center rounded-[4px] border-[1.5px] ${todo.status === 'done' ? 'border-[#4a80ec] bg-[#4a80ec]' : 'border-[#5d6067]'} ${someday ? 'border-dashed' : ''}`}
+        className={`grid size-4 place-items-center rounded-[4px] border-[1.5px] ${todo.status === 'done' ? 'border-green bg-green text-bg0' : 'border-bg5'} ${someday ? 'border-dashed' : ''}`}
       >
         {todo.status === 'done' && <Check size={12} strokeWidth={3.5} />}
-        {todo.status === 'canceled' && <X size={12} strokeWidth={3} color="#8e8e93" />}
+        {todo.status === 'canceled' && <X size={12} strokeWidth={3} color="var(--color-grey2)" />}
       </span>
     </button>
   )
