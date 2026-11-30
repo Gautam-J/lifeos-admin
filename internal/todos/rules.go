@@ -73,6 +73,9 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 					return t, err
 				}
 			}
+			if t.RemindAt != nil && d < Today(now) { // a reminder cannot sit on a past day
+				d = Today(now)
+			}
 			t.StartOn, t.List = &d, "anytime"
 			if t.RemindAt != nil { // ruling R25: the reminder moves with the day, at its time of day in IST
 				day, err := time.ParseInLocation("2006-01-02", d, ist)
@@ -99,7 +102,7 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 			return t, invalid("time %q is not HH:MM", *a.Time)
 		}
 		day := Today(now)
-		if t.StartOn != nil {
+		if t.StartOn != nil && *t.StartOn > day { // an overdue to-do's reminder goes on today
 			day = *t.StartOn
 		}
 		at, err := time.ParseInLocation("2006-01-02 15:04", day+" "+*a.Time, ist)

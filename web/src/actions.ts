@@ -28,7 +28,8 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
       switch (a.kind) {
         case 'today':
         case 'date': {
-          const day = a.kind === 'today' ? today(now) : dateArg(a.date)
+          let day = a.kind === 'today' ? today(now) : dateArg(a.date)
+          if (t.remind_at && day < today(now)) day = today(now) // a reminder cannot sit on a past day
           // Ruling R25: the reminder moves with the day, at its time of day in IST.
           const time = t.remind_at && new Date(Date.parse(t.remind_at) + IST_OFFSET_MS).toISOString().slice(11, 23)
           return { ...t, start_on: day, list: 'anytime', remind_at: time ? new Date(`${day}T${time}+05:30`).toISOString() : t.remind_at }
@@ -43,7 +44,8 @@ export function applyAction(t: Todo, a: Action, now: Date): Todo {
     case 'remind': {
       if (a.time == null) return { ...t, remind_at: null }
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) throw new Error(`invalid time ${a.time}`)
-      const day = t.start_on ?? today(now)
+      const t0 = today(now)
+      const day = t.start_on && t.start_on > t0 ? t.start_on : t0 // an overdue to-do's reminder goes on today
       const at = new Date(`${day}T${a.time}:00+05:30`).toISOString()
       return { ...t, remind_at: at, start_on: day, list: 'anytime' }
     }
