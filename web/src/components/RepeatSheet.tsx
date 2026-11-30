@@ -3,7 +3,7 @@ import { Bell, Check, ChevronLeft, ChevronRight, CircleX, Plus, X } from 'lucide
 import { useState, type ReactNode } from 'react'
 import { setRepeat } from '../api'
 import { MONTHS, shortDate, todayIST, WEEKDAYS } from '../dates'
-import { defaultRepeat, everyText, onText, ordinal, weekdayOf, withUnit } from '../repeat'
+import { defaultRepeat, everyText, firstOn, onText, ordinal, weekdayOf, withUnit } from '../repeat'
 import type { RepeatInput, RepeatRule, Todo } from '../types'
 import { refetchWhenIdle } from '../useAct'
 import { Sheet } from './Sheet'
@@ -69,10 +69,16 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
   const { rule, next_on: next, remind_time: remind } = input
   // Updates from the latest rule: two wheels may both report in one frame.
   const setRule = (f: (r: RepeatRule) => RepeatRule) => setInput((i) => ({ ...i, rule: f(i.rule) }))
+  // An edit of On moves Next to the rule's first day from today; a wheel reporting the day it has changes nothing.
+  const setOn = (f: (r: RepeatRule) => RepeatRule) =>
+    setInput((i) => {
+      const rule = f(i.rule)
+      return JSON.stringify(rule) === JSON.stringify(i.rule) ? i : { ...i, rule, next_on: firstOn(rule, today) }
+    })
   const day = Number(next.slice(8))
 
   const toggleWeekday = (d: number) =>
-    setRule((r) => {
+    setOn((r) => {
       const ws = r.weekdays!.includes(d) ? r.weekdays!.filter((x) => x !== d) : [...r.weekdays!, d].sort((a, b) => a - b)
       return ws.length > 0 ? { ...r, weekdays: ws } : r // a week keeps one day at least
     })
@@ -191,13 +197,13 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
       {panel === 'on' && rule.unit === 'month' && (
         <div className="px-5 pb-5">
           <div role="group" aria-label="On" className="flex rounded-full bg-[#1f2226] p-1">
-            <button type="button" aria-pressed={byDay} onClick={() => setRule((r) => (r.month_day != null ? r : { unit: 'month', every: r.every, month_day: day }))} className={segment(byDay)}>
+            <button type="button" aria-pressed={byDay} onClick={() => setOn((r) => (r.month_day != null ? r : { unit: 'month', every: r.every, month_day: day }))} className={segment(byDay)}>
               Day
             </button>
             <button
               type="button"
               aria-pressed={!byDay}
-              onClick={() => setRule((r) => (r.month_day == null ? r : { unit: 'month', every: r.every, nth: Math.min(4, Math.ceil(day / 7)), weekdays: [weekdayOf(next)] }))}
+              onClick={() => setOn((r) => (r.month_day == null ? r : { unit: 'month', every: r.every, nth: Math.min(4, Math.ceil(day / 7)), weekdays: [weekdayOf(next)] }))}
               className={segment(!byDay)}
             >
               Weekday
@@ -209,7 +215,7 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
                 label="Day"
                 options={MONTH_DAYS}
                 index={rule.month_day === -1 ? 31 : rule.month_day! - 1}
-                onChange={(i) => setRule((r) => ({ ...r, month_day: i === 31 ? -1 : i + 1 }))}
+                onChange={(i) => setOn((r) => ({ ...r, month_day: i === 31 ? -1 : i + 1 }))}
                 width="w-24"
                 autoFocus
               />
@@ -220,10 +226,10 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
                 label="Which"
                 options={NTHS}
                 index={rule.nth === -1 ? 4 : rule.nth! - 1}
-                onChange={(i) => setRule((r) => ({ ...r, nth: i === 4 ? -1 : i + 1 }))}
+                onChange={(i) => setOn((r) => ({ ...r, nth: i === 4 ? -1 : i + 1 }))}
                 autoFocus
               />
-              <Column label="Weekday" options={WEEKDAYS} index={rule.weekdays![0]} onChange={(i) => setRule((r) => ({ ...r, weekdays: [i] }))} width="w-40" />
+              <Column label="Weekday" options={WEEKDAYS} index={rule.weekdays![0]} onChange={(i) => setOn((r) => ({ ...r, weekdays: [i] }))} width="w-40" />
             </Wheels>
           )}
         </div>
@@ -232,8 +238,8 @@ export function RepeatSheet({ todo, open, onClose }: { todo: Todo; open: boolean
       {panel === 'on' && rule.unit === 'year' && (
         <div className="px-5 pb-5">
           <Wheels>
-            <Column label="Month" options={MONTHS} index={rule.month! - 1} onChange={(i) => setRule((r) => ({ ...r, month: i + 1 }))} autoFocus />
-            <Column label="Day" options={YEAR_DAYS} index={rule.month_day! - 1} onChange={(i) => setRule((r) => ({ ...r, month_day: i + 1 }))} />
+            <Column label="Month" options={MONTHS} index={rule.month! - 1} onChange={(i) => setOn((r) => ({ ...r, month: i + 1 }))} autoFocus />
+            <Column label="Day" options={YEAR_DAYS} index={rule.month_day! - 1} onChange={(i) => setOn((r) => ({ ...r, month_day: i + 1 }))} />
           </Wheels>
         </div>
       )}

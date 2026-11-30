@@ -1,4 +1,4 @@
-import { MONTHS, timeOfDay, WEEKDAYS } from './dates'
+import { addDays, MONTHS, timeOfDay, WEEKDAYS } from './dates'
 import type { RepeatInput, RepeatRule, Todo } from './types'
 
 // "1st", "2nd", "23rd", "13th"; -1 is "last".
@@ -33,6 +33,31 @@ export function repeatText(r: RepeatRule): string {
 }
 
 export const weekdayOf = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay()
+
+// Whether d is one of the rule's days (every aside); a month day past the end is the last day.
+function onDay(r: RepeatRule, d: string): boolean {
+  const dom = Number(d.slice(8))
+  const last = addDays(d, 1).slice(5, 7) !== d.slice(5, 7)
+  const isDay = (md: number) => dom === md || ((md === -1 || md > dom) && last)
+  switch (r.unit) {
+    case 'week':
+      return r.weekdays!.includes(weekdayOf(d))
+    case 'month':
+      if (r.month_day != null) return isDay(r.month_day)
+      return weekdayOf(d) === r.weekdays![0] && (r.nth === -1 ? addDays(d, 7).slice(5, 7) !== d.slice(5, 7) : Math.ceil(dom / 7) === r.nth)
+    case 'year':
+      return Number(d.slice(5, 7)) === r.month && isDay(r.month_day!)
+    default:
+      return true
+  }
+}
+
+// The first day of the rule on or after from, as if every were 1 (the server's First snaps its anchor so).
+export function firstOn(r: RepeatRule, from: string): string {
+  let d = from
+  while (!onDay(r, d)) d = addDays(d, 1) // a valid rule has a day within a year
+  return d
+}
 
 // The rule of unit, every as before, its day the one of next (as a new rule in Things starts).
 export function withUnit(r: RepeatRule, unit: RepeatRule['unit'], next: string): RepeatRule {

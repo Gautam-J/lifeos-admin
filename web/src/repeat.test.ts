@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultRepeat, repeatText, withUnit } from './repeat'
+import fixture from '../../testdata/repeats.json'
+import { defaultRepeat, firstOn, repeatText, withUnit } from './repeat'
 import type { RepeatRule, Todo } from './types'
 
 describe('repeatText', () => {
@@ -51,5 +52,24 @@ describe('withUnit', () => {
     expect(withUnit(r, 'week', '2026-12-09')).toEqual({ unit: 'week', every: 2, weekdays: [3] })
     expect(withUnit(r, 'month', '2026-12-09')).toEqual({ unit: 'month', every: 2, month_day: 9 })
     expect(withUnit(r, 'year', '2026-12-09')).toEqual({ unit: 'year', every: 2, month: 12, month_day: 9 })
+  })
+})
+
+describe('firstOn', () => {
+  // The shared fixture of the Go engine: for every 1, First is the first day on or after max(anchor, from).
+  it('agrees with the fixture rows of every 1', () => {
+    const rows = fixture.filter((r) => r.rule.every === 1)
+    expect(rows.length).toBeGreaterThan(5)
+    for (const r of rows) expect(firstOn(r.rule as RepeatRule, r.anchor > r.from ? r.anchor : r.from), r.name).toBe(r.want)
+  })
+
+  it('finds the first day of the rule on or after a date', () => {
+    expect(firstOn({ unit: 'month', every: 3, month_day: 1 }, '2026-11-30')).toBe('2026-12-01')
+    expect(firstOn({ unit: 'week', every: 2, weekdays: [0] }, '2026-11-30')).toBe('2026-12-06')
+    expect(firstOn({ unit: 'week', every: 1, weekdays: [1] }, '2026-11-30')).toBe('2026-11-30')
+    expect(firstOn({ unit: 'month', every: 1, month_day: 31 }, '2026-11-02')).toBe('2026-11-30')
+    expect(firstOn({ unit: 'month', every: 1, nth: 2, weekdays: [2] }, '2026-11-30')).toBe('2026-12-08')
+    expect(firstOn({ unit: 'year', every: 1, month: 2, month_day: 29 }, '2026-11-30')).toBe('2027-02-28')
+    expect(firstOn({ unit: 'day', every: 3 }, '2026-11-30')).toBe('2026-11-30')
   })
 })
