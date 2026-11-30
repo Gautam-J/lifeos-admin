@@ -2,6 +2,7 @@ package migrations_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -34,6 +35,45 @@ func TestTrashedDefaultsFalse(t *testing.T) {
 	mustQuery(t, admin, `insert into projects(name) values ('p') returning trashed`, &p)
 	if a || p {
 		t.Errorf("trashed = %v, %v; want false, false", a, p)
+	}
+}
+
+// A to-do of a trashed or deleted project keeps the project's area, whoever
+// trashes it (the app) or deletes it (Claude's SQL).
+func TestGoneProjectKeepsArea(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	var area, trashed, deleted, loose int64
+	mustQuery(t, admin, `insert into areas(name) values ('a') returning id`, &area)
+	mustQuery(t, admin, `insert into projects(name, area_id) values ('t', $1) returning id`, &trashed, area)
+	mustQuery(t, admin, `insert into projects(name, area_id) values ('d', $1) returning id`, &deleted, area)
+	mustQuery(t, admin, `insert into projects(name) values ('loose') returning id`, &loose)
+	inT := add(t, admin, "in trashed", map[string]string{"project_id": fmt.Sprint(trashed), "status": "'done'"})
+	inD := add(t, admin, "in deleted", map[string]string{"project_id": fmt.Sprint(deleted)})
+	inL := add(t, admin, "in loose", map[string]string{"project_id": fmt.Sprint(loose)})
+
+	// A rename does not move anything.
+	mustExec(t, app, `update projects set name = 't2' where id = $1`, trashed)
+	if a := areaIs(t, admin, inT); a != nil {
+		t.Errorf("after rename: area %v, want none (still in the project)", *a)
+	}
+
+	mustExec(t, app, `update projects set trashed = true where id in ($1, $2)`, trashed, loose)
+	mustExec(t, admin, `delete from projects where id = $1`, deleted)
+
+	link := func(id int64) string {
+		var s string
+		mustQuery(t, admin, `select coalesce(area_id::text, '-') || '/' || coalesce(project_id::text, '-') from todos where id = $1`, &s, id)
+		return s
+	}
+	if got, want := link(inT), fmt.Sprintf("%d/-", area); got != want {
+		t.Errorf("to-do of the trashed project: area/project %s, want %s", got, want)
+	}
+	if got, want := link(inD), fmt.Sprintf("%d/-", area); got != want {
+		t.Errorf("to-do of the deleted project: area/project %s, want %s", got, want)
+	}
+	// No area to keep: the to-do stays in its project.
+	if got, want := link(inL), fmt.Sprintf("-/%d", loose); got != want {
+		t.Errorf("to-do of the trashed project without area: area/project %s, want %s", got, want)
 	}
 }
 
@@ -84,6 +124,12 @@ func TestPlacesDown(t *testing.T) {
 	}
 	if n := count(`select count(*) from pg_constraint where conname = 'todos_sort_order_range'`); n != 0 {
 		t.Error("constraint todos_sort_order_range is still there")
+	}
+	if n := count(`select count(*) from pg_trigger where tgname like 'projects_keep_area%'`); n != 0 {
+		t.Error("projects_keep_area triggers are still there")
+	}
+	if n := count(`select count(*) from pg_proc where proname = 'keep_area_of_project'`); n != 0 {
+		t.Error("function keep_area_of_project is still there")
 	}
 
 	conn, err := db.Conn(ctx)
