@@ -211,7 +211,7 @@ func TestSidebarCounts(t *testing.T) {
 	s := NewService(app, func() time.Time { return testNow })
 	ctx := context.Background()
 	var b, a int64
-	admin.QueryRow(ctx, `insert into areas (name, emoji) values ('B area', '🅱') returning id`).Scan(&b)
+	admin.QueryRow(ctx, `insert into areas (name, icon, icon_color) values ('B area', 'house', 'aqua') returning id`).Scan(&b)
 	admin.QueryRow(ctx, `insert into areas (name) values ('A area') returning id`).Scan(&a)
 	for _, sql := range []string{
 		`insert into projects (name, area_id, status) values ('p-active', ` + itoa(a) + `, 'active')`,
@@ -239,7 +239,7 @@ func TestSidebarCounts(t *testing.T) {
 	if sb.Inbox != 2 || sb.Today != 1 {
 		t.Errorf("inbox %d today %d", sb.Inbox, sb.Today)
 	}
-	if len(sb.Areas) != 2 || sb.Areas[0].Name != "A area" || sb.Areas[1].Name != "B area" || sb.Areas[1].Emoji != "🅱" {
+	if len(sb.Areas) != 2 || sb.Areas[0].Name != "A area" || sb.Areas[1].Name != "B area" || deref(sb.Areas[1].Icon) != "house" || deref(sb.Areas[1].IconColor) != "aqua" || sb.Areas[0].Icon != nil {
 		t.Fatalf("areas = %+v", sb.Areas)
 	}
 	if p := sb.Areas[0].Projects; len(p) != 1 || p[0].Name != "p-active" || p[0].AreaID == nil || *p[0].AreaID != a {
@@ -547,7 +547,7 @@ func TestAreaPageProjectsIsNotNull(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	s := NewService(app, func() time.Time { return testNow })
 	var a int64
-	admin.QueryRow(context.Background(), `insert into areas (name) values ('Home') returning id`).Scan(&a)
+	admin.QueryRow(context.Background(), `insert into areas (name, icon, icon_color) values ('Home', 'house', 'aqua') returning id`).Scan(&a) // a null icon is not an array
 	page, err := s.Area(context.Background(), a)
 	if err != nil {
 		t.Fatal(err)

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -19,6 +21,8 @@ type PlaceAction struct {
 	Value   *string `json:"value,omitempty"`
 	AreaID  *int64  `json:"area_id"`
 	HasArea bool    `json:"-"`
+	Icon    *string `json:"icon"`  // icon: a lucide name; null clears icon and colour
+	Color   *string `json:"color"` // icon: null keeps the colour the place has
 }
 
 func (a *PlaceAction) UnmarshalJSON(b []byte) error {
@@ -36,14 +40,37 @@ func (a *PlaceAction) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-const areaCols = `id, name, coalesce(emoji, '')::text`
-const projectCols = `id, name, area_id, coalesce(status, '')::text`
+const areaCols = `id, name, icon, icon_color`
+const projectCols = `id, name, area_id, coalesce(status, '')::text, icon, icon_color`
+
+var iconName = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+var iconColors = []string{"red", "orange", "yellow", "green", "aqua", "blue", "purple", "grey"}
+
+// checkIcon validates the icon action. The database has the same checks, but
+// this gives a 400 instead of a 500.
+func checkIcon(a PlaceAction) error {
+	if a.Icon != nil && !iconName.MatchString(*a.Icon) {
+		return invalid("icon %q is not a lowercase name of 1 to 40 letters, digits or dashes", *a.Icon)
+	}
+	if a.Color != nil && !slices.Contains(iconColors, *a.Color) {
+		return invalid("color %q is not one of %s", *a.Color, strings.Join(iconColors, ", "))
+	}
+	return nil
+}
+
+// iconSQL sets the icon of an area or a project. No icon clears the colour
+// too; no colour keeps the one it has, or takes the default ($4).
+func iconSQL(table, cols string) string {
+	return `update public.` + table + ` set icon = $2::text,
+		icon_color = case when $2::text is null then null else coalesce($3::text, icon_color, $4::text) end
+		where id = $1 and not trashed returning ` + cols
+}
 
 type row interface{ Scan(dest ...any) error }
 
 func scanArea(r row) (Area, error) {
 	a := Area{Projects: []Project{}}
-	err := r.Scan(&a.ID, &a.Name, &a.Emoji)
+	err := r.Scan(&a.ID, &a.Name, &a.Icon, &a.IconColor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Area{}, ErrNotFound
 	}
@@ -52,7 +79,7 @@ func scanArea(r row) (Area, error) {
 
 func scanProject(r row) (Project, error) {
 	var p Project
-	err := r.Scan(&p.ID, &p.Name, &p.AreaID, &p.Status)
+	err := r.Scan(&p.ID, &p.Name, &p.AreaID, &p.Status, &p.Icon, &p.IconColor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Project{}, ErrNotFound
 	}
@@ -110,6 +137,11 @@ func (s *Service) ActArea(ctx context.Context, id int64, a PlaceAction) (Area, e
 			return Area{}, err
 		}
 		return scanArea(s.pool.QueryRow(ctx, `update public.areas set name = $2 where id = $1 and not trashed returning `+areaCols, id, name))
+	case "icon":
+		if err := checkIcon(a); err != nil {
+			return Area{}, err
+		}
+		return scanArea(s.pool.QueryRow(ctx, iconSQL("areas", areaCols), id, a.Icon, a.Color, "aqua"))
 	case "trash":
 		tx, err := s.pool.Begin(ctx)
 		if err != nil {
@@ -147,6 +179,11 @@ func (s *Service) ActProject(ctx context.Context, id int64, a PlaceAction) (Proj
 			return Project{}, err
 		}
 		return scanProject(s.pool.QueryRow(ctx, `update public.projects set name = $2 where id = $1 and not trashed returning `+projectCols, id, name))
+	case "icon":
+		if err := checkIcon(a); err != nil {
+			return Project{}, err
+		}
+		return scanProject(s.pool.QueryRow(ctx, iconSQL("projects", projectCols), id, a.Icon, a.Color, "blue"))
 	case "move", "complete", "trash":
 	default:
 		return Project{}, invalid("project action %q", a.Type)

@@ -114,6 +114,57 @@ func TestSidebar(t *testing.T) {
 	}
 }
 
+// Areas and projects carry icon and icon_color (null or a string), and no emoji.
+func TestSidebarIconFields(t *testing.T) {
+	e := newAPI(t)
+	a := e.seed(t, `insert into areas (name, icon, icon_color) values ('Home', 'house', 'aqua')`)
+	e.seed(t, `insert into projects (name, area_id, status) values ('Fix', `+strconv.FormatInt(a, 10)+`, 'active')`)
+	e.seed(t, `insert into projects (name, status, icon, icon_color) values ('Loose', 'active', 'book', 'red')`)
+	out := e.call(t, "GET", "/api/sidebar", "", 200)
+	var areas []map[string]any
+	if err := json.Unmarshal(out["areas"], &areas); err != nil {
+		t.Fatal(err)
+	}
+	if len(areas) != 1 || areas[0]["icon"] != "house" || areas[0]["icon_color"] != "aqua" {
+		t.Errorf("areas = %v", areas)
+	}
+	if _, ok := areas[0]["emoji"]; ok {
+		t.Errorf("area has an emoji key: %v", areas[0])
+	}
+	if in := areas[0]["projects"].([]any)[0].(map[string]any); in["icon"] != nil || in["icon_color"] != nil {
+		t.Errorf("area project = %v, want null icon and colour", in)
+	} else if _, ok := in["icon"]; !ok {
+		t.Errorf("area project has no icon key: %v", in)
+	}
+	var loose []map[string]any
+	if err := json.Unmarshal(out["projects"], &loose); err != nil {
+		t.Fatal(err)
+	}
+	if len(loose) != 1 || loose[0]["icon"] != "book" || loose[0]["icon_color"] != "red" {
+		t.Errorf("loose projects = %v", loose)
+	}
+}
+
+func TestIconActionRoutes(t *testing.T) {
+	e := newAPI(t)
+	a := e.seed(t, `insert into areas (name) values ('Home')`)
+	p := e.seed(t, `insert into projects (name, area_id) values ('Fix', `+strconv.FormatInt(a, 10)+`)`)
+	ap := "/api/areas/" + strconv.FormatInt(a, 10) + "/actions"
+	pp := "/api/projects/" + strconv.FormatInt(p, 10) + "/actions"
+	got := unmarshal[todos.Area](t, e.call(t, "POST", ap, `{"type":"icon","icon":"house","color":"green"}`, 200)["area"])
+	if got.Icon == nil || *got.Icon != "house" || got.IconColor == nil || *got.IconColor != "green" {
+		t.Errorf("area = %+v", got)
+	}
+	pr := unmarshal[todos.Project](t, e.call(t, "POST", pp, `{"type":"icon","icon":"book"}`, 200)["project"])
+	if pr.IconColor == nil || *pr.IconColor != "blue" {
+		t.Errorf("project = %+v, want colour blue", pr)
+	}
+	e.call(t, "POST", ap, `{"type":"icon","icon":"house","color":"pink"}`, 400)
+	e.call(t, "POST", pp, `{"type":"icon","icon":"Bad Name"}`, 400)
+	e.call(t, "POST", ap, `{"type":"icon","icon":"house","emoji":"x"}`, 400)
+	e.call(t, "POST", pp, `{"type":"icon","nope":1}`, 400)
+}
+
 func TestListAndOffset(t *testing.T) {
 	e := newAPI(t)
 	e.create(t, `{"title":"a","target":{"kind":"inbox"}}`)

@@ -22,17 +22,20 @@ var ErrNotFound = errors.New("not found")
 var ErrNotEmpty = errors.New("not empty")
 
 type Project struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	AreaID *int64 `json:"area_id"`
-	Status string `json:"status"`
+	ID        int64   `json:"id"`
+	Name      string  `json:"name"`
+	AreaID    *int64  `json:"area_id"`
+	Status    string  `json:"status"`
+	Icon      *string `json:"icon"`       // a lucide name, null: none
+	IconColor *string `json:"icon_color"` // one of iconColors, null with no icon
 }
 
 type Area struct {
-	ID       int64     `json:"id"`
-	Name     string    `json:"name"`
-	Emoji    string    `json:"emoji"`
-	Projects []Project `json:"projects"`
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Icon      *string   `json:"icon"`
+	IconColor *string   `json:"icon_color"`
+	Projects  []Project `json:"projects"`
 }
 
 type Sidebar struct {
@@ -214,7 +217,7 @@ func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
 	}
 	byID := map[int64]int{}
 	for i, a := range areas {
-		sb.Areas[i] = Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji, Projects: []Project{}}
+		sb.Areas[i] = Area{ID: a.ID, Name: a.Name, Icon: a.Icon, IconColor: a.IconColor, Projects: []Project{}}
 		byID[a.ID] = i
 	}
 	for _, r := range projects {
@@ -255,7 +258,7 @@ func (s *Service) Area(ctx context.Context, id int64) (AreaPage, error) {
 	if err != nil {
 		return AreaPage{}, err
 	}
-	page := AreaPage{Area: Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji, Projects: []Project{}}, Todos: todos, Projects: []ProjectTodos{}}
+	page := AreaPage{Area: Area{ID: a.ID, Name: a.Name, Icon: a.Icon, IconColor: a.IconColor, Projects: []Project{}}, Todos: todos, Projects: []ProjectTodos{}}
 	projects, err := s.q.ListActiveProjects(ctx)
 	if err != nil {
 		return AreaPage{}, err

@@ -338,3 +338,84 @@ func TestTrashNamesRepeatingTodos(t *testing.T) {
 		t.Errorf("trash area = %v, want ErrNotEmpty naming 1 open to-do and 1 repeating to-do", err)
 	}
 }
+
+func TestIconAction(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	a := seed(t, pool, `insert into areas (name) values ('Home')`)
+	p := seed(t, pool, `insert into projects (name, area_id, status) values ('Fix', $1, 'active')`, a)
+	look := func(got *string) string { return deref(got) }
+	area := func(act PlaceAction) Area {
+		t.Helper()
+		got, err := s.ActArea(ctx, a, act)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	project := func(act PlaceAction) Project {
+		t.Helper()
+		got, err := s.ActProject(ctx, p, act)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	if got := area(PlaceAction{Type: "icon", Icon: ptr("house"), Color: ptr("green")}); look(got.Icon) != "house" || look(got.IconColor) != "green" {
+		t.Errorf("area = %v/%v, want house/green", look(got.Icon), look(got.IconColor))
+	}
+	// No colour keeps the one it has.
+	if got := area(PlaceAction{Type: "icon", Icon: ptr("tent")}); look(got.Icon) != "tent" || look(got.IconColor) != "green" {
+		t.Errorf("area = %v/%v, want tent/green", look(got.Icon), look(got.IconColor))
+	}
+	if got := area(PlaceAction{Type: "icon"}); got.Icon != nil || got.IconColor != nil {
+		t.Errorf("cleared area = %v/%v, want null/null", got.Icon, got.IconColor)
+	}
+	// No colour and none to keep: aqua for an area, blue for a project.
+	if got := area(PlaceAction{Type: "icon", Icon: ptr("house")}); look(got.IconColor) != "aqua" {
+		t.Errorf("area colour = %v, want aqua", got.IconColor)
+	}
+	if got := project(PlaceAction{Type: "icon", Icon: ptr("house")}); look(got.Icon) != "house" || look(got.IconColor) != "blue" {
+		t.Errorf("project = %v/%v, want house/blue", look(got.Icon), look(got.IconColor))
+	}
+	if got := project(PlaceAction{Type: "icon", Icon: ptr("book"), Color: ptr("red")}); look(got.Icon) != "book" || look(got.IconColor) != "red" || got.Status != "active" {
+		t.Errorf("project = %+v, want book/red", got)
+	}
+	if got := project(PlaceAction{Type: "icon", Color: ptr("red")}); got.Icon != nil || got.IconColor != nil {
+		t.Errorf("cleared project = %v/%v, want null/null", got.Icon, got.IconColor)
+	}
+	// What the sidebar shows.
+	area(PlaceAction{Type: "icon", Icon: ptr("house"), Color: ptr("aqua")})
+	project(PlaceAction{Type: "icon", Icon: ptr("book"), Color: ptr("red")})
+	if sb := sidebar(t, s); look(sb.Areas[0].Icon) != "house" || look(sb.Areas[0].Projects[0].IconColor) != "red" {
+		t.Errorf("sidebar = %+v", sb.Areas)
+	}
+}
+
+func TestIconActionInvalid(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	a := seed(t, pool, `insert into areas (name) values ('Home')`)
+	p := seed(t, pool, `insert into projects (name, area_id, status) values ('Fix', $1, 'active')`, a)
+	for _, act := range []PlaceAction{
+		{Type: "icon", Icon: ptr("house"), Color: ptr("pink")},
+		{Type: "icon", Color: ptr("pink")},
+		{Type: "icon", Icon: ptr("Bad Name")},
+		{Type: "icon", Icon: ptr("")},
+		{Type: "icon", Icon: ptr(strings.Repeat("a", 41))},
+	} {
+		if _, err := s.ActArea(ctx, a, act); !errors.Is(err, ErrInvalid) {
+			t.Errorf("area %+v: %v, want ErrInvalid", act, err)
+		}
+		if _, err := s.ActProject(ctx, p, act); !errors.Is(err, ErrInvalid) {
+			t.Errorf("project %+v: %v, want ErrInvalid", act, err)
+		}
+	}
+	if got := sidebar(t, s).Areas[0]; got.Icon != nil {
+		t.Errorf("icon after refusals = %v, want null", got.Icon)
+	}
+	if _, err := s.ActArea(ctx, 9999, PlaceAction{Type: "icon", Icon: ptr("house")}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown area: %v, want ErrNotFound", err)
+	}
+}
