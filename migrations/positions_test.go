@@ -3,7 +3,6 @@ package migrations_test
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/Gautam-J/lifeos-admin/internal/testdb"
@@ -121,17 +120,13 @@ func TestTodayOrderFirst(t *testing.T) {
 		"new a", "new b", "ordered 1", "ordered 2")
 }
 
-func TestAppRoleUpdatesPositionsOnly(t *testing.T) {
+// That 00005 alone grants no more than sort_order is checked by TestPlacesDown.
+func TestAppRoleUpdatesPositions(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
-	ctx := context.Background()
 	mustExec(t, admin, `insert into areas(name) values ('a')`)
 	mustExec(t, admin, `insert into projects(name) values ('p')`)
 	for _, table := range []string{"areas", "projects"} {
 		mustExec(t, app, `update `+table+` set sort_order = 9`)
-		_, err := app.Exec(ctx, `update `+table+` set name = 'x'`)
-		if err == nil || !strings.Contains(err.Error(), "permission denied") {
-			t.Errorf("update %s set name: %v, want permission denied", table, err)
-		}
 	}
 }
 

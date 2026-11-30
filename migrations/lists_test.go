@@ -359,11 +359,8 @@ func TestGrantsAreTight(t *testing.T) {
 	if got := titles(t, app, `select name from areas union all select name from projects`); len(got) != 0 {
 		t.Errorf("unexpected rows %v", got)
 	}
-	// The app reads areas and projects and never writes them.
-	for _, q := range []string{
-		`insert into areas(name) values ('x')`, `update areas set name = 'x'`, `delete from areas`,
-		`insert into projects(name) values ('x')`, `update projects set name = 'x'`, `delete from projects`,
-	} {
+	// The app never deletes an area or a project (00006 lets it write them).
+	for _, q := range []string{`delete from areas`, `delete from projects`} {
 		if _, err := app.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("lifeos_admin %q: %v, want permission denied", q, err)
 		}
