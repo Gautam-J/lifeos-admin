@@ -65,7 +65,8 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
   const pick = (a: Action) => {
-    if (a.type !== 'remind') setSheet(null)
+    // A day, Today or a reminder keeps the When sheet open; every other pick closes its sheet.
+    if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) setSheet(null)
     act(todo, a) // a new When day moves the reminder with it (ruling R25, in the rules)
   }
 

@@ -69,8 +69,8 @@ export function Calendar({ selected, onPick }: { selected: string | null; onPick
 }
 
 // When? Today, a day, Someday, the reminder (a time on the When day) and
-// Clear. Picking a day, Today, Someday or Clear closes it (the card does);
-// a reminder keeps it open, as in Things.
+// Clear. Picking Someday or Clear closes it (the card does); a day, Today
+// and a reminder keep it open, the chosen day showing its check.
 export function WhenSheet({ todo, open, onClose, onPick }: { todo: Todo; open: boolean; onClose(): void; onPick(a: Action): void }) {
   const today = todayIST(new Date())
   const [wheel, setWheel] = useState(false)

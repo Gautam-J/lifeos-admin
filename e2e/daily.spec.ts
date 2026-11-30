@@ -58,13 +58,12 @@ test('edit a to-do', async ({ page, request }) => {
   await page.keyboard.press('Escape')
   await expect(row).toContainText('notes', { timeout: FAST })
 
-  // Reminder 05:00 tomorrow: the day first, then the time.
+  // Reminder 05:00 tomorrow: the day first, then the time (the sheet stays open after the day).
   await open()
   await card.getByRole('button', { name: /^When/ }).click()
   const when = page.getByRole('dialog', { name: 'When?' })
   await when.getByRole('button', { name: `${tomorrow.weekday} ${tomorrow.num} ${tomorrow.month}`, exact: true }).click()
   await expect(card.getByLabel('When: Tomorrow', { exact: true })).toBeVisible({ timeout: FAST })
-  await card.getByRole('button', { name: 'When: Tomorrow' }).click()
   await when.getByRole('button', { name: 'Add Reminder' }).click()
   await when.getByRole('listbox', { name: 'Hour' }).getByRole('option', { name: '05' }).click()
   await when.getByRole('listbox', { name: 'Minute' }).getByRole('option', { name: '00' }).click()
