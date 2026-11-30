@@ -43,8 +43,10 @@ function apply(t: Todo, a: Action, now: Date): Todo {
       const at = new Date(`${day}T${a.time}:00+05:30`).toISOString()
       return { ...t, remind_at: at, start_on: day, list: 'anytime' }
     }
-    case 'deadline':
-      return { ...t, due_on: a.date == null ? null : dateArg(a.date) }
+    case 'deadline': {
+      const due = a.date == null ? null : dateArg(a.date)
+      return due === t.due_on ? t : { ...t, due_on: due, ...(t.due_handled != null && { due_handled: null }) } // a new deadline is not handled yet
+    }
     case 'move':
       switch (a.to) {
         case 'inbox':

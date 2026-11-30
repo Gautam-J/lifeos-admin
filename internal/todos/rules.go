@@ -118,15 +118,18 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		t.RemindAt, t.StartOn = &at, &day
 		t.List = "anytime" // a reminder needs a date, so inbox and someday become scheduled
 	case "deadline":
-		if a.Date == nil {
-			t.DueOn = nil
-			break
+		var due *string
+		if a.Date != nil {
+			d, err := dateArg(a.Date)
+			if err != nil {
+				return t, err
+			}
+			due = &d
 		}
-		d, err := dateArg(a.Date)
-		if err != nil {
-			return t, err
+		if (due == nil) != (t.DueOn == nil) || (due != nil && *due != *t.DueOn) { // a new deadline is not handled yet
+			t.DueHandled = nil
 		}
-		t.DueOn = &d
+		t.DueOn = due
 	case "move":
 		switch a.To {
 		case "inbox":
