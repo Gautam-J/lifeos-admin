@@ -6,6 +6,7 @@ import { useActMany, useScreenKeep } from '../useAct'
 import { DeadlineSheet } from './DeadlineSheet'
 import { HeaderMenu } from './HeaderMenu'
 import { MoveSheet } from './MoveSheet'
+import { showToast } from './Toast'
 import { WhenSheet } from './WhenSheet'
 
 const item = 'flex h-11 items-center gap-2 rounded-full px-3 text-[17px] font-semibold active:bg-white/10'
@@ -14,7 +15,7 @@ const item = 'flex h-11 items-center gap-2 rounded-full px-3 text-[17px] font-se
 // selected rows of the screen. Hidden while nothing is selected. Every action
 // ends selection mode; When when its sheet closes, as a day or a reminder
 // keeps that sheet open (the card's rule). Closing Move or Deadline without
-// a pick keeps the selection.
+// a pick keeps the selection. One request takes at most 500 to-dos (the server's limit).
 export function BulkBar() {
   const sel = useScreenSelection()
   const keep = useScreenKeep()
@@ -31,8 +32,14 @@ export function BulkBar() {
   })
   if (!sel?.on) return null
   const chosen = shown.filter((t) => sel.ids.has(t.id))
+  const tooMany = (todos: Todo[]) => {
+    if (todos.length <= 500) return false
+    showToast('Select up to 500 to-dos')
+    return true
+  }
   const run = (todos: Todo[], a: Action) => todos.length > 0 && actMany(todos, a)
   const now = (a: Action) => {
+    if (tooMany(chosen)) return
     run(chosen, a)
     sel.stop()
   }
@@ -44,7 +51,7 @@ export function BulkBar() {
     run(sheet?.todos ?? [], a)
     if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) close()
   }
-  const open = (kind: 'when' | 'move' | 'deadline') => setSheet({ kind, todos: chosen })
+  const open = (kind: 'when' | 'move' | 'deadline') => !tooMany(chosen) && setSheet({ kind, todos: chosen })
   return (
     <>
       {chosen.length > 0 && (
