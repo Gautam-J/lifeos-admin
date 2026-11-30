@@ -37,6 +37,8 @@ describe('dates', () => {
     expect(g('2026-12-01', '2026-11-23')).toEqual({ key: '2026-12', kind: 'month', label: 'December' })
     expect(g('2027-02-28', '2026-11-23')).toEqual({ key: '2027-02', kind: 'month', label: 'February' })
     expect(g('2027-03-01', '2026-11-23')).toEqual({ key: '2027', kind: 'year', label: '2027' })
+    // today + 8 is the last day of its month: one day, no "31–31".
+    expect(g('2026-12-31', '2026-12-23')).toEqual({ key: '2026-12', kind: 'range', label: 'December 31' })
     // Across a year end.
     expect(g('2027-01-02', '2026-12-25')).toEqual({ key: '2027-01', kind: 'range', label: 'January 2–31' })
     expect(g('2027-04-30', '2026-12-25')).toEqual({ key: '2027-04', kind: 'month', label: 'April' })

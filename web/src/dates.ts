@@ -35,7 +35,9 @@ export function upcomingGroup(d: string, today: string): UpcomingGroup {
   const name = MONTH_NAMES[Number(d.slice(5, 7)) - 1]
   const ranged = !first.endsWith('-01')
   if (ranged && month === first.slice(0, 7)) {
-    return { key: month, kind: 'range', label: `${name} ${Number(first.slice(8))}–${Number(addDays(monthStart(first, 1), -1).slice(8))}` }
+    const from = Number(first.slice(8))
+    const to = Number(addDays(monthStart(first, 1), -1).slice(8))
+    return { key: month, kind: 'range', label: `${name} ${from}${from === to ? '' : `–${to}`}` }
   }
   if (d < monthStart(first, ranged ? 4 : 3)) return { key: month, kind: 'month', label: name }
   const year = d.slice(0, 4)
