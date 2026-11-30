@@ -282,8 +282,8 @@ func TestViews(t *testing.T) {
 	var n int
 	if err := admin.QueryRow(context.Background(), `select count(*) from pg_class
 		where relnamespace = 'public'::regnamespace and relname like 'v\_%' and relkind = 'v'
-		and reloptions @> array['security_invoker=true']`).Scan(&n); err != nil || n != 6 {
-		t.Errorf("%d views with security_invoker, want 6 (%v)", n, err)
+		and reloptions @> array['security_invoker=true']`).Scan(&n); err != nil || n != 7 {
+		t.Errorf("%d views with security_invoker, want 7 (%v)", n, err)
 	}
 }
 
