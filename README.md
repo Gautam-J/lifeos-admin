@@ -43,17 +43,17 @@ them. Its audience tag is on the page of the application.
 5. `sudo cp deploy/lifeos-admin.service /etc/systemd/system/`, then
    `sudo systemctl daemon-reload && sudo systemctl enable --now lifeos-admin`.
 6. In the Cloudflare dashboard, add the Access application "LifeOS hook":
-   path `lifeos.neoquant.trade/hook`, policy Bypass, Everyone. The ntfy
+   path `lifeos.neoquant.trade/hook/r`, policy Bypass, Everyone. The ntfy
    buttons POST to `/hook/r/{id}/{action}?n=…&s=…` from the phone, which has
    no Access login; the app checks the signature (`LIFEOS_HOOK_KEY`) itself.
    `LIFEOS_HOOK_KEY` is 32 random bytes in hex (`openssl rand -hex 32`),
-   in `deploy/.env`.
+   in `deploy/.env` and in Supabase Vault as `lifeos/hook_key`.
 7. In `/etc/cloudflared/config.yml`, before the 404 rule, and with the hook
    rule (no `access`) before the app rule:
 
    ```yaml
      - hostname: lifeos.neoquant.trade
-       path: ^/hook/
+       path: ^/hook/r/
        service: http://127.0.0.1:8600
      - hostname: lifeos.neoquant.trade
        service: http://127.0.0.1:8600
@@ -74,6 +74,9 @@ them. Its audience tag is on the page of the application.
    - `curl -s -o /dev/null -w '%{http_code}' -X POST 'https://lifeos.neoquant.trade/hook/r/1/done?n=1&s=x'`
      gives `403`: the app answers (bad signature), not Access. `/` still
      gives `302`.
+   - `curl -s -o /dev/null -w '%{http_code}' -X POST 'https://lifeos.neoquant.trade/hook/r/1/snooze?n=1&s=x'`
+     must give `404`: only the new handler answers 404 (the Access check
+     answers 403).
 
 ## Go-live runbook (Task 17)
 
@@ -196,7 +199,8 @@ live URL):
 3. **Migrate.** `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`
    prints `applied 9`, `applied 10`.
 4. **Install and start.** `make install`, then `sudo systemctl start lifeos-admin`.
-5. **Smoke checks.** The `curl` checks of "First deploy" step 9, and
+5. **Smoke checks.** The `curl` checks of "First deploy" step 9, including
+   the `snooze` one that must give `404`, and
    `journalctl -u lifeos-admin -n 50 --no-pager` shows `lifeos-admin is
    listening` and no `ERROR`.
 6. **Phone.** A reminder shows 3 buttons (Done, In 1 hour, Tomorrow 9:00);

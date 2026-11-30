@@ -74,7 +74,7 @@ Only the reminder buttons had a real choice: how a tap from the ntfy app gets
 past Access.
 
 1. **Signed link and one Access bypass path (chosen by Gautam).** Access lets
-   `/hook/` through with no login. Each button URL carries the to-do id, the
+   `/hook/r` through with no login. Each button URL carries the to-do id, the
    action and an HMAC signature from a server key. The signature also names
    the one sent reminder, so a second tap does nothing. A leaked link can do
    only its one action on its one to-do, and only until that reminder is used.
@@ -261,7 +261,7 @@ it too). The list of icon names stays in the web app.
   send, puts it in the URL, and writes the same value.
 - `sig` is base64url HMAC-SHA256 over `"{id}|{action}|{notified}"`, with the
   key `LIFEOS_HOOK_KEY` (32 random bytes, hex, in `deploy/.env` and in
-  Supabase Vault).
+  Supabase Vault as `lifeos/hook_key`).
 - `Reminder` gets the `notified` time, so `Send` can build the URLs.
 
 **Handler** `POST /hook/r/{id}/{action}`:
@@ -288,11 +288,11 @@ it too). The list of icon names stays in the web app.
 6. It logs each call: id, action, and acted or stale.
 
 **Cloudflare** (made with the API token in Supabase Vault, as in release 1):
-- A second Access application, "LifeOS hook", for `lifeos.neoquant.trade/hook`.
+- A second Access application, "LifeOS hook", for `lifeos.neoquant.trade/hook/r`.
   It has one policy: Bypass, Everyone. A more specific path wins over the root
   application.
 - In `/etc/cloudflared/config.yml`, a new ingress rule goes before the
-  current one: the same hostname, `path: ^/hook/`, with the same service and
+  current one: the same hostname, `path: ^/hook/r/`, with the same service and
   no `access` block.
 - README: add both to "First deploy". Add a smoke check: a POST to `/hook/r/1/done`
   with a bad signature gives 403 from the app, not 302 from Access.
@@ -369,9 +369,9 @@ lose their emoji prefix.
 
 Claude runs it, as in releases 1 to 3a, with the Cloudflare API token from
 Supabase Vault:
-1. Generate `LIFEOS_HOOK_KEY`. Store it in Supabase Vault and in `deploy/.env`.
+1. Generate `LIFEOS_HOOK_KEY`. Store it in Supabase Vault (`lifeos/hook_key`) and in `deploy/.env`.
 2. Create the "LifeOS hook" Access application and the cloudflared ingress
-   rule. Restart cloudflared. Check that `/hook/` reaches the app (403 for a
+   rule. Restart cloudflared. Check that `/hook/r` reaches the app (403 for a
    bad signature) and that `/` still gives 302.
 3. The usual pattern: stop the app, `pg_dump` backup, copy the old binary,
    `migrate --live`, `make install`, start, smoke checks, journal. The app
