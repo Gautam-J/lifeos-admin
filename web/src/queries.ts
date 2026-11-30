@@ -2,14 +2,25 @@ import { keepPreviousData, QueryCache, QueryClient, queryOptions } from '@tansta
 import { ApiError, getArea, getList, getProject, getSidebar, getTodo, search, type ListName } from './api'
 import { showToast } from './components/Toast'
 
+let lastRefreshToast = -Infinity
+
 // events.ts refetches when the app comes back to the foreground, together
 // with the stream's reconnect, so TanStack's own focus refetch is off.
 export const queryClient = new QueryClient({
-  // A failed background refetch keeps the cached screen; only a screen with
-  // nothing to show says so. A 404 is not the connection: its screen says so.
+  // A failed background refetch keeps the cached screen. Only a screen with
+  // nothing to show says it could not load; a 404 is not the connection: its
+  // screen says so. A cached screen speaks when the login is the cause (no
+  // network, 401, 403, or Access's login page), at most once a minute.
   queryCache: new QueryCache({
-    onError: (err, query) =>
-      query.state.data === undefined && !(err instanceof ApiError && err.status === 404) && showToast("Couldn't load. Check the connection."),
+    onError: (err, query) => {
+      if (query.state.data === undefined) {
+        if (!(err instanceof ApiError && err.status === 404)) showToast("Couldn't load. Check the connection.")
+      } else if (err instanceof ApiError && (err.status === 0 || err.status === 401 || err.status === 403 || err.message === 'the answer is not JSON')) {
+        if (Date.now() - lastRefreshToast < 60_000) return
+        lastRefreshToast = Date.now()
+        showToast("Couldn't refresh. Open the app again to log in.")
+      }
+    },
   }),
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
