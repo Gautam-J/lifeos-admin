@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Circle } from 'lucide-react'
 import { BulkBar } from '../components/BulkBar'
+import { PlaceIcon } from '../components/PlaceIcon'
 import { usePlaceMenu } from '../components/PlaceMenu'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
@@ -13,11 +13,11 @@ export default function ProjectScreen({ id }: { id: number }) {
   const [rows, keep] = useKeep(data?.todos)
   const sel = useSelection()
   const open = rows?.filter((t) => t.status === 'open').length ?? 0
-  const place = usePlaceMenu(id, { kind: 'project', name: data?.project.name, areaId: data?.project.area_id, open, repeating: data?.repeating ?? 0 })
+  const place = usePlaceMenu(id, { kind: 'project', name: data?.project.name, icon: data?.project.icon, color: data?.project.icon_color, areaId: data?.project.area_id, open, repeating: data?.repeating ?? 0 })
   return (
     <Screen
       title={place.title}
-      icon={<Circle size={26} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />}
+      icon={<PlaceIcon kind="project" icon={data?.project.icon} color={data?.project.icon_color} size={26} />}
       target={{ kind: 'project', id }}
       menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}

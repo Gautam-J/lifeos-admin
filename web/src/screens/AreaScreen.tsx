@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, Circle } from 'lucide-react'
 import { Link } from 'react-router'
 import { BulkBar } from '../components/BulkBar'
+import { PlaceIcon } from '../components/PlaceIcon'
 import { usePlaceMenu } from '../components/PlaceMenu'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
@@ -17,11 +17,11 @@ export default function AreaScreen({ id }: { id: number }) {
   const sel = useSelection()
   const inProjects = new Set(data?.projects.map((p) => p.project.id))
   const reorder = { kind: 'todos' as const, key: areaQuery(id).queryKey }
-  const place = usePlaceMenu(id, { kind: 'area', name: data?.area.name })
+  const place = usePlaceMenu(id, { kind: 'area', name: data?.area.name, icon: data?.area.icon, color: data?.area.icon_color })
   return (
     <Screen
       title={place.title}
-      icon={<Box size={28} color="var(--color-aqua)" strokeWidth={1.75} className="shrink-0" />}
+      icon={<PlaceIcon kind="area" icon={data?.area.icon} color={data?.area.icon_color} size={28} />}
       target={{ kind: 'area', id }}
       menu={[...place.items, { label: 'Select', onClick: sel.start }]}
       selection={sel}
@@ -37,7 +37,7 @@ export default function AreaScreen({ id }: { id: number }) {
                 to={`/project/${project.id}`}
                 className="flex h-11 items-center gap-2.5 border-b border-bg1 text-[17px] font-semibold active:bg-white/10"
               >
-                <Circle size={20} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />
+                <PlaceIcon kind="project" icon={project.icon} color={project.icon_color} size={20} />
                 <span className="truncate">{project.name}</span>
               </Link>
             </h2>

@@ -8,7 +8,7 @@ export function placeOf(t: Todo, sb: Sidebar | undefined): string | null {
   return projects.find((p) => p.id === t.project_id)?.name ?? sb.areas.find((a) => a.id === t.area_id)?.name ?? null
 }
 
-export type PlaceGroup = { key: string; kind: 'none' | 'area' | 'project'; id?: number; name?: string; todos: Todo[] }
+export type PlaceGroup = { key: string; kind: 'none' | 'area' | 'project'; id?: number; name?: string; icon?: string | null; icon_color?: string | null; todos: Todo[] }
 
 // Anytime and Someday as in Things: the unlinked to-dos first, then each area
 // in Home's order with its own to-dos and then its projects', then projects
@@ -19,13 +19,14 @@ export function groupByPlace(rows: Todo[], sb: Sidebar | undefined): PlaceGroup[
   const add = (key: string, g: Omit<PlaceGroup, 'key' | 'todos'>) => groups.get(key) ?? groups.set(key, { key, ...g, todos: [] }).get(key)!
   add('none', { kind: 'none' })
   for (const a of sb?.areas ?? []) {
-    add(`a:${a.id}`, { kind: 'area', id: a.id, name: a.name })
-    for (const p of a.projects) add(`p:${p.id}`, { kind: 'project', id: p.id, name: p.name })
+    add(`a:${a.id}`, { kind: 'area', id: a.id, name: a.name, icon: a.icon, icon_color: a.icon_color })
+    for (const p of a.projects) add(`p:${p.id}`, { kind: 'project', id: p.id, name: p.name, icon: p.icon, icon_color: p.icon_color })
   }
-  for (const p of sb?.projects ?? []) add(`p:${p.id}`, { kind: 'project', id: p.id, name: p.name })
+  for (const p of sb?.projects ?? []) add(`p:${p.id}`, { kind: 'project', id: p.id, name: p.name, icon: p.icon, icon_color: p.icon_color })
   for (const t of rows) {
+    const other = t.project_id ? sb?.other_projects.find((p) => p.id === t.project_id) : undefined
     const g = t.project_id
-      ? add(`p:${t.project_id}`, { kind: 'project', id: t.project_id, name: sb?.other_projects.find((p) => p.id === t.project_id)?.name ?? 'Project' })
+      ? add(`p:${t.project_id}`, { kind: 'project', id: t.project_id, name: other?.name ?? 'Project', icon: other?.icon, icon_color: other?.icon_color })
       : t.area_id
         ? add(`a:${t.area_id}`, { kind: 'area', id: t.area_id, name: 'Area' }) // an area Home no longer lists
         : add('none', { kind: 'none' })

@@ -1,9 +1,10 @@
-import { Box, ChartPie, Plus } from 'lucide-react'
+import { ChartPie, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { primeKeyboard } from '../keyboard'
 import { NewPlaceSheet } from './NewPlaceSheet'
+import { PlaceIcon } from './PlaceIcon'
 import { Sheet } from './Sheet'
 
 function Row({ icon, title, line, onClick }: { icon: ReactNode; title: string; line: string; onClick(): void }) {
@@ -46,7 +47,7 @@ export function NewMenu({ open, onClose }: { open: boolean; onClose(): void }) {
             onClick={() => pick(() => setPlace('project'))}
           />
           <Row
-            icon={<Box size={24} color="var(--color-aqua)" strokeWidth={1.75} />}
+            icon={<PlaceIcon kind="area" size={24} />}
             title="New Area"
             line="Group projects and to-dos based on different responsibilities, such as Family or Work."
             onClick={() => pick(() => setPlace('area'))}

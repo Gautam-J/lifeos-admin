@@ -65,7 +65,7 @@ describe('useAct', () => {
   it('changes every cached screen that holds the to-do, and only the to-do', async () => {
     const t = todo(5, { area_id: 5, project_id: 5 })
     qc.setQueryData(['list', 'upcoming'], [t])
-    qc.setQueryData(['area', 5], { area: { id: 5, name: 'A', emoji: '', projects: [] }, todos: [t], projects: [{ project: { id: 5 }, todos: [t] }] })
+    qc.setQueryData(['area', 5], { area: { id: 5, name: 'A', icon: null, icon_color: null, projects: [] }, todos: [t], projects: [{ project: { id: 5 }, todos: [t] }] })
     qc.setQueryData(['project', 5], { project: { id: 5, name: 'P', area_id: 5, status: 'active' }, todos: [t] })
     qc.setQueryData(['todo', 5], { todo: t, checklist: [] })
     const untouched = [todo(6)]

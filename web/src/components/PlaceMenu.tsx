@@ -8,6 +8,7 @@ import { areaQuery, projectQuery } from '../queries'
 import { refetchWhenIdle } from '../useAct'
 import { ConfirmSheet } from './ConfirmSheet'
 import type { MenuItem } from './HeaderMenu'
+import { IconSheet } from './IconSheet'
 import { AreaPicker } from './NewPlaceSheet'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
@@ -42,7 +43,8 @@ function TitleField({ value, onSave, onDone }: { value: string; onSave(name: str
   )
 }
 
-type Place = { kind: 'area'; name?: string } | { kind: 'project'; name?: string; areaId?: number | null; open: number; repeating: number }
+type Icon = { icon?: string | null; color?: string | null }
+type Place = ({ kind: 'area'; name?: string } | { kind: 'project'; name?: string; areaId?: number | null; open: number; repeating: number }) & Icon
 
 // The header "…" items of an area or a project page (decisions 12-13), the
 // title (a field while renaming) and the sheets they open.
@@ -50,7 +52,7 @@ export function usePlaceMenu(id: number, place: Place): { title: ReactNode; item
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
-  const [sheet, setSheet] = useState<'move' | 'complete' | 'trash' | null>(null)
+  const [sheet, setSheet] = useState<'icon' | 'move' | 'complete' | 'trash' | null>(null)
   const { mutate } = useMutation({
     mutationFn: (a: PlaceAction): Promise<unknown> => (place.kind === 'area' ? actArea(id, a) : actProject(id, a)),
     // A rename shows at once; the rest wait for the server.
@@ -91,11 +93,13 @@ export function usePlaceMenu(id: number, place: Place): { title: ReactNode; item
       setRenaming(true)
     },
   }
+  const icon = { label: 'Icon…', onClick: () => setSheet('icon') }
   const items: MenuItem[] =
     place.kind === 'area'
-      ? [rename, { label: 'Delete Area', onClick: () => setSheet('trash') }]
+      ? [rename, icon, { label: 'Delete Area', onClick: () => setSheet('trash') }]
       : [
           rename,
+          icon,
           { label: 'Move…', onClick: () => setSheet('move') },
           { label: 'Complete Project', onClick: () => setSheet('complete') },
           { label: 'Delete Project', onClick: () => setSheet('trash') },
@@ -103,6 +107,15 @@ export function usePlaceMenu(id: number, place: Place): { title: ReactNode; item
   const Kind = place.kind === 'area' ? 'Area' : 'Project'
   const sheets = (
     <>
+      {sheet === 'icon' && (
+        <IconSheet
+          kind={place.kind}
+          icon={place.icon ?? null}
+          color={place.color ?? null}
+          onPick={(icon, color) => mutate({ type: 'icon', icon, color })}
+          onClose={() => setSheet(null)}
+        />
+      )}
       <ConfirmSheet
         title={`Delete ${Kind}`}
         message={`Delete the ${place.kind}?`}

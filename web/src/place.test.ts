@@ -3,9 +3,9 @@ import type { Project, Sidebar } from './api'
 import { completeMessage, groupByPlace, placeOf } from './place'
 import type { Todo } from './types'
 
-const project = (id: number, name: string, area_id: number | null = null, status = 'active'): Project => ({ id, name, area_id, status })
+const project = (id: number, name: string, area_id: number | null = null, status = 'active'): Project => ({ id, name, area_id, status, icon: null, icon_color: null })
 const sb: Sidebar = {
-  areas: [{ id: 1, name: '🛒 Errands', emoji: '🛒', projects: [project(10, 'Garden', 1)] }],
+  areas: [{ id: 1, name: '🛒 Errands', icon: null, icon_color: null, projects: [project(10, 'Garden', 1)] }],
   projects: [project(30, 'Learn Spanish')],
   other_projects: [project(40, 'Old site', 1, 'done')],
   today: 0,
@@ -27,8 +27,8 @@ describe('placeOf', () => {
 describe('groupByPlace', () => {
   const home: Sidebar = {
     areas: [
-      { id: 1, name: 'A1', emoji: '', projects: [project(10, 'P10', 1), project(11, 'P11', 1)] },
-      { id: 2, name: 'A2', emoji: '', projects: [project(20, 'P20', 2)] },
+      { id: 1, name: 'A1', icon: null, icon_color: null, projects: [project(10, 'P10', 1), project(11, 'P11', 1)] },
+      { id: 2, name: 'A2', icon: null, icon_color: null, projects: [project(20, 'P20', 2)] },
     ],
     projects: [project(30, 'P30')],
     other_projects: [project(40, 'Done one', null, 'done')],

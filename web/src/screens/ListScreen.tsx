@@ -57,7 +57,7 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
                 <TodoList key={g.key} todos={g.todos} reorder={reorder} />
               ) : (
                 <section key={g.key} aria-label={g.name} className="mt-8 first:mt-0">
-                  <PlaceHeader kind={g.kind} id={g.id!} name={g.name!} />
+                  <PlaceHeader kind={g.kind} id={g.id!} name={g.name!} icon={g.icon} color={g.icon_color} />
                   <div className="mt-1">
                     <TodoList todos={g.todos} hidePlace reorder={reorder} />
                   </div>

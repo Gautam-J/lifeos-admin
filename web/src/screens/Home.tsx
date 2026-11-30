@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Box, ChevronDown, Circle, Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import type { ListName, Project } from '../api'
@@ -7,6 +7,7 @@ import { askBadge, canAskBadge } from '../badge'
 import { AddButton } from '../components/AddButton'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
 import { NewMenu } from '../components/NewMenu'
+import { PlaceIcon } from '../components/PlaceIcon'
 import { SortableList } from '../components/Sortable'
 import { primeKeyboard } from '../keyboard'
 import { sidebarQuery } from '../queries'
@@ -23,7 +24,7 @@ const lift = 'bg-bg1 shadow-lg shadow-black/60'
 function ProjectRow({ p }: { p: Project }) {
   return (
     <NavLink to={`/project/${p.id}`} className={`${row} gap-2.5`}>
-      <Circle size={23} color="var(--color-blue)" strokeWidth={2} className="shrink-0" />
+      <PlaceIcon kind="project" icon={p.icon} color={p.icon_color} size={23} />
       <span className="truncate">{p.name}</span>
     </NavLink>
   )
@@ -103,7 +104,7 @@ export default function Home() {
             <section ref={drag.ref} style={drag.style} aria-label={a.name} className={`mt-4 border-t border-bg1 pt-4 ${drag.dragging ? `rounded-lg ${lift}` : ''}`}>
               <div {...drag.handleProps} className={`flex items-center ${grab}`}>
                 <NavLink to={`/area/${a.id}`} className={`${row} min-w-0 flex-1 gap-2`}>
-                  <Box size={23} color="var(--color-aqua)" strokeWidth={1.75} className="shrink-0" />
+                  <PlaceIcon kind="area" icon={a.icon} color={a.icon_color} size={23} />
                   <span className="truncate font-semibold">{a.name}</span>
                 </NavLink>
                 {a.projects.length > 0 ? (

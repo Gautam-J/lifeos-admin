@@ -64,7 +64,7 @@ describe('useReorder', () => {
   })
 
   it('reorders areas in the sidebar cache', async () => {
-    const area = (id: number, projects: { id: number }[] = []) => ({ id, name: `Area ${id}`, emoji: '', projects })
+    const area = (id: number, projects: { id: number }[] = []) => ({ id, name: `Area ${id}`, icon: null, icon_color: null, projects })
     qc.setQueryData(['sidebar'], { areas: [area(1, [A]), area(2)], projects: [B], other_projects: [], today: 0, inbox: 0 })
     pending().resolve()
     await run('areas', ['sidebar'], [2, 1])
@@ -74,7 +74,7 @@ describe('useReorder', () => {
   })
 
   it('reorders the projects of one area in the sidebar cache', async () => {
-    qc.setQueryData(['sidebar'], { areas: [{ id: 1, name: 'A', emoji: '', projects: [A, B] }], projects: [C, X], other_projects: [], today: 0, inbox: 0 })
+    qc.setQueryData(['sidebar'], { areas: [{ id: 1, name: 'A', icon: null, icon_color: null, projects: [A, B] }], projects: [C, X], other_projects: [], today: 0, inbox: 0 })
     pending().resolve()
     await run('projects', ['sidebar'], [B.id, A.id])
     const sb = qc.getQueryData<{ areas: { projects: { id: number }[] }[]; projects: { id: number }[] }>(['sidebar'])!

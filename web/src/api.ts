@@ -1,8 +1,8 @@
 import type { Action, RepeatActionType, RepeatInput, Target, Todo } from './types'
 
 // The shapes of internal/web/api.go.
-export type Project = { id: number; name: string; area_id: number | null; status: string }
-export type Area = { id: number; name: string; emoji: string; projects: Project[] }
+export type Project = { id: number; name: string; area_id: number | null; status: string; icon: string | null; icon_color: string | null }
+export type Area = { id: number; name: string; icon: string | null; icon_color: string | null; projects: Project[] }
 export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number }
 export type ProjectPage = { project: Project; todos: Todo[]; repeating?: number } // repeating: the project page only
 export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
@@ -80,6 +80,7 @@ export type PlaceAction =
   | { type: 'rename'; value: string }
   | { type: 'move'; area_id: number | null }
   | { type: 'complete' | 'trash' }
+  | { type: 'icon'; icon: string | null; color: string | null }
 export const createArea = async (name: string) => (await call<{ area: Area }>('POST', '/api/areas', { name })).area
 export const actArea = async (id: number, action: PlaceAction) =>
   (await call<{ area: Area }>('POST', `/api/areas/${id}/actions`, action)).area
