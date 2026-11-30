@@ -8,7 +8,7 @@ import type { Todo } from '../types'
 import { useAct, useScreenKeep } from '../useAct'
 import { useReorder } from '../useReorder'
 import { ListIcon } from './ListIcon'
-import { SortableList } from './Sortable'
+import { SortableList, type Drag } from './Sortable'
 import { TodoCard } from './TodoCard'
 import { TodoCheckbox } from './TodoCheckbox'
 
@@ -107,26 +107,39 @@ export function TodoList({
 }) {
   const keep = useScreenKeep()
   const save = useReorder(reorder?.kind ?? 'todos', reorder?.key ?? [])
+  const row = (t: Todo, drag?: Drag) => (
+    <li
+      key={t.id}
+      ref={drag?.ref}
+      style={drag?.style}
+      {...drag?.handleProps}
+      inert={t.id < 0}
+      className={`rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec] ${drag?.dragging ? 'bg-[#1c1d21] shadow-lg shadow-black/60' : ''}`}
+    >
+      {keep?.open === t.id ? (
+        <TodoCard
+          todo={t}
+          onClose={() => {
+            keep.setOpen(null)
+            // The focus goes back to the row, or to the screen's title when the row has left the list.
+            requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
+          }}
+        />
+      ) : (
+        <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
+      )}
+    </li>
+  )
+  // A list that does not drag (the Logbook's hundreds of rows) skips the drag machinery.
   return (
     <ul>
-      <SortableList items={todos} id={(t) => t.id} onReorder={save} disabled={!reorder || keep?.open != null}>
-        {(t, drag) => (
-          <li ref={drag.ref} style={drag.style} {...drag.handleProps} inert={t.id < 0} className={`rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec] ${drag.dragging ? 'bg-[#1c1d21] shadow-lg shadow-black/60' : ''}`}>
-            {keep?.open === t.id ? (
-              <TodoCard
-                todo={t}
-                onClose={() => {
-                  keep.setOpen(null)
-                  // The focus goes back to the row, or to the screen's title when the row has left the list.
-                  requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
-                }}
-              />
-            ) : (
-              <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
-            )}
-          </li>
-        )}
-      </SortableList>
+      {reorder ? (
+        <SortableList items={todos} id={(t) => t.id} onReorder={save} disabled={keep?.open != null}>
+          {row}
+        </SortableList>
+      ) : (
+        todos.map((t) => row(t))
+      )}
     </ul>
   )
 }
