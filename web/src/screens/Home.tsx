@@ -67,7 +67,7 @@ export default function Home() {
           type="button"
           onClick={() => {
             setAskable(false)
-            void askBadge()
+            void askBadge().catch(() => {})
           }}
           className="mt-4 flex min-h-11 w-full items-center rounded-lg px-[10px] text-left text-[15px] text-[#6d9bf5] active:bg-white/10"
         >
