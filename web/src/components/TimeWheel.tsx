@@ -47,7 +47,7 @@ export function Column({
         e.preventDefault()
         pick(index + step)
       }}
-      className={`relative h-[220px] ${width} snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,#000_35%,#000_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-blue`}
+      className={`relative h-[220px] ${width} snap-y snap-mandatory overflow-y-auto py-[88px] text-center [mask-image:linear-gradient(transparent,black_35%,black_65%,transparent)] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-blue`}
     >
       {options.map((o, i) => (
         <div
@@ -70,7 +70,7 @@ export function TimeWheel({ value, onSet, onCancel }: { value: string | null; on
   const start = value ?? `${HOURS[(Number(timeOfDay(new Date().toISOString()).slice(0, 2)) + 1) % 24]}:00`
   const [hour, setHour] = useState(Number(start.slice(0, 2)))
   const [minute, setMinute] = useState(Math.floor(Number(start.slice(3, 5)) / 5))
-  const button = 'h-11 flex-1 rounded-full bg-bg5 text-[17px] font-semibold active:bg-grey0'
+  const button = 'h-11 flex-1 rounded-full bg-bg5 text-[17px] font-semibold active:bg-bg3'
   return (
     <div role="group" aria-label="Reminder time" className="rounded-[28px] bg-bg3 p-4 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
       <div className="relative flex justify-center gap-6">

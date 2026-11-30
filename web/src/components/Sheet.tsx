@@ -41,7 +41,7 @@ export function Sheet({
           className="fixed after:hidden inset-x-[22px] bottom-[calc(env(safe-area-inset-bottom)+22px)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-44px)] flex-col rounded-[30px] bg-bg1 text-[17px] text-fg0 shadow-[0_8px_40px_rgba(0,0,0,0.6)] outline-none min-[900px]:inset-0 min-[900px]:m-auto min-[900px]:h-fit min-[900px]:w-[360px]"
         >
           <div className="relative grid h-[68px] shrink-0 place-items-center">
-            <Drawer.Title className="font-semibold">{title}</Drawer.Title>
+            <Drawer.Title className="font-semibold text-fg1">{title}</Drawer.Title>
             {buttons ?? (
               <Drawer.Close aria-label="Close" className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-bg3 active:bg-bg5">
                 <X size={24} strokeWidth={2} color="var(--color-fg0)" />

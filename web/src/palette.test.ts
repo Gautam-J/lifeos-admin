@@ -6,7 +6,7 @@ const sources = import.meta.glob<string>(['./**/*.{ts,tsx}', '!./**/*.test.*'], 
 
 describe('palette', () => {
   it('has no hex colour outside styles.css', () => {
-    const found = Object.entries(sources).flatMap(([file, text]) => (text.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((m) => `${file}: ${m}`))
+    const found = Object.entries(sources).flatMap(([file, text]) => (text.match(/#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])/g) ?? []).map((m) => `${file}: ${m}`))
     expect(found).toEqual([])
   })
 

@@ -52,7 +52,7 @@ export function Screen({
         </div>
       </div>
       {/* tabIndex: the UndoBar hands the focus here when its button goes away */}
-      <h1 tabIndex={-1} className="mt-6 flex min-w-0 items-center gap-2.5 text-[28px] font-bold outline-none min-[900px]:mt-10">
+      <h1 tabIndex={-1} className="mt-6 flex min-w-0 items-center gap-2.5 text-[28px] font-bold text-fg1 outline-none min-[900px]:mt-10">
         {icon}
         {typeof title === 'string' ? <span className="truncate">{title}</span> : title}
       </h1>

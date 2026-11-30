@@ -41,7 +41,7 @@ export function HeaderMenu({ items, up = false, className, children }: { items: 
               e.stopPropagation() // Esc closes the menu only, not the card around it
               close()
             }}
-            className={`absolute right-0 z-50 w-[240px] rounded-[22px] bg-bg1 py-2 text-[17px] text-fg0 shadow-[0_8px_40px_rgba(0,0,0,0.6)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
+            className={`absolute right-0 z-50 w-[240px] rounded-[22px] bg-bg3 py-2 text-[17px] text-fg0 shadow-[0_8px_40px_rgba(0,0,0,0.6)] ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
           >
             {items.map((it) => (
               <button
