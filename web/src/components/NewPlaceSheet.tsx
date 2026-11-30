@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Box, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { createArea, createProject } from '../api'
+import { ApiError, createArea, createProject } from '../api'
 import { useFocusOnMount } from '../keyboard'
 import { sidebarQuery } from '../queries'
 import { refetchWhenIdle } from '../useAct'
@@ -43,7 +43,7 @@ export function NewPlaceSheet({ kind, onClose }: { kind: 'area' | 'project'; onC
       onClose()
       navigate(`/${kind}/${p.id}`)
     },
-    onError: () => showToast("Couldn't save. Try again."),
+    onError: (e) => showToast(e instanceof ApiError && e.status === 400 ? e.message : "Couldn't save. Try again."),
     onSettled: () => refetchWhenIdle(qc),
   })
   const title = kind === 'area' ? 'New Area' : 'New Project'

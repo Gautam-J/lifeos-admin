@@ -92,6 +92,19 @@ test('Move… puts a project in another area', async ({ page }) => {
   await expect(page.locator('section[aria-label="💼 Work"]').getByRole('link', { name: p })).toBeVisible()
 })
 
+test('a refused new area shows the server\'s reason', async ({ page }) => {
+  await page.route('**/api/areas', (r) =>
+    r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"invalid: area 9 does not exist"}' }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('dialog', { name: 'New' }).getByRole('button', { name: /^New Area/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'New Area' })
+  await sheet.getByLabel('Name').fill('x')
+  await sheet.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByText('invalid: area 9 does not exist')).toBeVisible()
+})
+
 test.describe('at desktop width', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false })
 
