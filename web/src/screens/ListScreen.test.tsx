@@ -48,3 +48,22 @@ describe('Logbook', () => {
     expect(more()).toBeUndefined()
   })
 })
+
+describe('Anytime', () => {
+  it('shows the rows ungrouped when the sidebar fails', async () => {
+    vi.mocked(getSidebar).mockRejectedValue(new ApiError(0, 'network error'))
+    vi.mocked(getList).mockResolvedValue([done(1), done(2)])
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const el = document.body.appendChild(document.createElement('div'))
+    act(() =>
+      createRoot(el).render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <ListScreen name="anytime" />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      ),
+    )
+    await vi.waitFor(() => expect(el.querySelectorAll('[role=checkbox]').length, el.innerHTML).toBe(2))
+  })
+})

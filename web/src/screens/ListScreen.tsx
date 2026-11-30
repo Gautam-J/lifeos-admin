@@ -25,8 +25,12 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     setFailed(true)
   }
   const [rows, keep] = useKeep(data, name === 'trash')
-  const { data: sidebar } = useQuery(sidebarQuery())
+  const { data: sidebar, isPending, errorUpdateCount } = useQuery(sidebarQuery())
+  // The groups wait for the sidebar, which names them, until it has failed
+  // once: then the rows go ungrouped, not blank. (errorUpdateCount stays up
+  // while the rows' own sidebar observers refetch it, so the rows do not flicker.)
   const grouped = name === 'anytime' || name === 'someday'
+  const waiting = !sidebar && isPending && errorUpdateCount === 0
   return (
     <Screen
       title={LIST_TITLES[name]}
@@ -35,8 +39,7 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     >
       <div className="mt-5">
         <KeepProvider value={keep}>
-          {rows && !grouped && <TodoList todos={rows} />}
-          {/* The groups wait for the sidebar, which names them. */}
+          {rows && !waiting && !(grouped && sidebar) && <TodoList todos={rows} />}
           {rows &&
             grouped &&
             sidebar &&
