@@ -1,6 +1,6 @@
 # lifeos-admin release 3b — design
 
-Status: draft for Gautam's review, 1 Dec 2026. Earlier specs:
+Status: approved by Gautam, 1 Dec 2026. Earlier specs:
 `2026-11-29-lifeos-admin-design.md` (release 1) and
 `2026-11-30-lifeos-admin-release-2-design.md` (release 2).
 
@@ -30,7 +30,10 @@ Non-goals:
   card. ntfy allows at most 3 buttons. Gautam picked the 3, and he does not
   want the other durations on the card.
 - Replacing or deleting a sent ntfy message after a tap. Tested on his phone
-  on 30 Nov: iOS ignores both, and a delete adds an empty message.
+  on 30 Nov and again on 1 Dec, with the sequence ID in the path and in
+  `X-Sequence-ID`, and with `PUT …/clear`. The server accepts all of them,
+  but the iOS app shows each update as a new notification, ignores clear,
+  and shows an empty message for a delete. Gautam: a known bug, leave it.
 - A light theme.
 
 Anti-goals:
