@@ -30,6 +30,7 @@ func (a *api) routes(r chi.Router) {
 	r.Get("/api/search", a.search)
 	r.Post("/api/reorder", a.reorder)
 	r.Post("/api/todos", a.create)
+	r.Post("/api/todos/bulk", a.bulk)
 	r.Get("/api/todos/{id}", a.get)
 	r.Post("/api/todos/{id}/actions", a.act)
 	r.Post("/api/todos/{id}/checklist", a.addItem)
@@ -216,6 +217,22 @@ func (a *api) act(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"todo": t})
+}
+
+func (a *api) bulk(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs    []int64      `json:"ids"`
+		Action todos.Action `json:"action"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	ts, err := a.todos.Bulk(r.Context(), body.IDs, body.Action)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todos": ts})
 }
 
 func (a *api) addItem(w http.ResponseWriter, r *http.Request) {

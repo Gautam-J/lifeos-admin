@@ -63,6 +63,8 @@ export const search = async (text: string) => (await call<{ todos: Todo[] }>('GE
 export const createTodo = async (title: string, notes: string, target: Target) =>
   (await call<{ todo: Todo }>('POST', '/api/todos', { title, notes, target })).todo
 export const act = async (id: number, action: Action) => (await call<{ todo: Todo }>('POST', `/api/todos/${id}/actions`, action)).todo
+export const bulk = async (ids: number[], action: Action) =>
+  (await call<{ todos: Todo[] }>('POST', '/api/todos/bulk', { ids, action })).todos
 export const addChecklistItem = async (todoId: number, title: string) =>
   (await call<{ item: ChecklistItem }>('POST', `/api/todos/${todoId}/checklist`, { title })).item
 export const setChecklistItem = async (id: number, patch: { title?: string; done?: boolean }) =>

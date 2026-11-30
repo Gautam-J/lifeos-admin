@@ -313,11 +313,23 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 		return Todo{}, err
 	}
 	defer tx.Rollback(ctx)
+	stored, err := s.act(ctx, tx, id, a, s.now())
+	if err != nil {
+		return Todo{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Todo{}, err
+	}
+	return stored, nil
+}
+
+// act applies a to the to-do id inside tx and returns the stored row.
+func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now time.Time) (Todo, error) {
 	t, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1 and t.repeat_rule is null for update of t", id)
 	if err != nil {
 		return Todo{}, err
 	}
-	t2, err := Apply(t, a, s.now())
+	t2, err := Apply(t, a, now)
 	if err != nil {
 		return Todo{}, err
 	}
@@ -330,14 +342,7 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 		return Todo{}, mapErr(err)
 	}
 	// Read the stored row back: triggers may have changed it.
-	stored, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1", id)
-	if err != nil {
-		return Todo{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Todo{}, err
-	}
-	return stored, nil
+	return one(ctx, tx, todoSelect("public.todos")+"where t.id = $1", id)
 }
 
 func (s *Service) Search(ctx context.Context, q string) ([]Todo, error) {

@@ -306,3 +306,25 @@ func TestReorderBadKindIs400(t *testing.T) {
 	e.call(t, "POST", "/api/reorder", `{"kind":"nope","ids":[1]}`, 400)
 	e.call(t, "POST", "/api/reorder", `{"kind":"todos","ids":[]}`, 400)
 }
+
+func TestBulkRoute(t *testing.T) {
+	e := newAPI(t)
+	a := e.create(t, `{"title":"A","target":{"kind":"inbox"}}`)
+	b := e.create(t, `{"title":"B","target":{"kind":"inbox"}}`)
+	body := `{"ids":[` + strconv.FormatInt(b.ID, 10) + `,` + strconv.FormatInt(a.ID, 10) + `],"action":{"type":"complete"}}`
+	got := unmarshal[[]todos.Todo](t, e.call(t, "POST", "/api/todos/bulk", body, 200)["todos"])
+	if len(got) != 2 || got[0].ID != b.ID || got[1].ID != a.ID || got[0].Status != "done" || got[1].Status != "done" {
+		t.Errorf("todos = %+v, want B then A, both done", got)
+	}
+	e.call(t, "POST", "/api/todos/bulk", `{"ids":[],"action":{"type":"complete"}}`, 400)
+}
+
+func TestBulkUnknownIDIs404(t *testing.T) {
+	e := newAPI(t)
+	a := e.create(t, `{"title":"A","target":{"kind":"inbox"}}`)
+	e.call(t, "POST", "/api/todos/bulk", `{"ids":[`+strconv.FormatInt(a.ID, 10)+`,9999],"action":{"type":"complete"}}`, 404)
+	got := unmarshal[[]todos.Todo](t, e.call(t, "GET", "/api/lists/inbox", "", 200)["todos"])
+	if len(got) != 1 || got[0].Status != "open" {
+		t.Errorf("inbox = %+v, want A still open", got)
+	}
+}
