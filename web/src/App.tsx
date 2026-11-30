@@ -1,12 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useSyncExternalStore, type ComponentType } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useSyncExternalStore, type ComponentType } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import type { ListName } from './api'
+import { syncBadge } from './badge'
 import { LIST_TITLES } from './components/ListIcon'
 import { Toast } from './components/Toast'
 import { UndoBar } from './components/UndoBar'
 import { useLiveRefresh } from './events'
 import { KeyboardProxy } from './keyboard'
+import { sidebarQuery } from './queries'
 import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
@@ -50,6 +52,11 @@ function ById({ screen: S }: { screen: ComponentType<{ id: number }> }) {
 
 export default function App() {
   useLiveRefresh(useQueryClient())
+  const { data: sidebar, dataUpdatedAt } = useQuery(sidebarQuery())
+  // On every sidebar load, so the icon follows the count while the app runs.
+  useEffect(() => {
+    if (sidebar) syncBadge(sidebar.today)
+  }, [sidebar, dataUpdatedAt])
   return (
     <>
       <Routes>

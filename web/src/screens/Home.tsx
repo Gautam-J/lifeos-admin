@@ -3,6 +3,7 @@ import { Box, ChevronDown, Circle, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import type { ListName, Project } from '../api'
+import { askBadge, canAskBadge } from '../badge'
 import { AddButton } from '../components/AddButton'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
 import { primeKeyboard } from '../keyboard'
@@ -26,6 +27,7 @@ export default function Home() {
   const { data } = useQuery(sidebarQuery())
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
   const navigate = useNavigate()
+  const [askable, setAskable] = useState(canAskBadge)
   const toggle = (id: number) =>
     setCollapsed((s) => {
       const next = new Set(s)
@@ -59,6 +61,19 @@ export default function Home() {
           </ul>
         ))}
       </nav>
+
+      {askable && (
+        <button
+          type="button"
+          onClick={() => {
+            setAskable(false)
+            void askBadge()
+          }}
+          className="mt-4 flex min-h-11 w-full items-center rounded-lg px-[10px] text-left text-[15px] text-[#6d9bf5] active:bg-white/10"
+        >
+          Show the Today count on the app icon
+        </button>
+      )}
 
       {data && data.projects.length > 0 && (
         <ul aria-label="Projects" className="mt-4 border-t border-[#26282d] pt-4">
