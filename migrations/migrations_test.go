@@ -313,11 +313,11 @@ func TestRemindChangeClearsNotified(t *testing.T) {
 	if notified() {
 		t.Error("notified_at kept after remind_at changed")
 	}
-	// Clearing the reminder counts as a change too.
+	// Clearing the reminder keeps it: that is what the send does.
 	mustExec(t, admin, `update todos set notified_at = now() where id = $1`, id)
 	mustExec(t, admin, `update todos set remind_at = null where id = $1`, id)
-	if notified() {
-		t.Error("notified_at kept after remind_at was cleared")
+	if !notified() {
+		t.Error("notified_at cleared after remind_at was cleared")
 	}
 }
 
