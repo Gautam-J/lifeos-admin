@@ -17,7 +17,7 @@ const set = (todo: Todo | null) => {
 }
 
 // When Undo goes away, the focus goes to the screen's title, not to the page.
-const focusTitle = () => document.querySelector<HTMLElement>('main h1')?.focus()
+const focusTitle = () => document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
 function hide() {
   const focused = document.activeElement?.closest('[data-undo]')
   set(null)

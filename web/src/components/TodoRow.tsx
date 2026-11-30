@@ -102,7 +102,7 @@ export function TodoList({ todos, hidePlace, badge }: { todos: Todo[]; hidePlace
               onClose={() => {
                 keep.setOpen(null)
                 // The focus goes back to the row, or to the screen's title when the row has left the list.
-                requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus())
+                requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
               }}
             />
           ) : (
