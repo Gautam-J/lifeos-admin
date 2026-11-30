@@ -59,8 +59,8 @@ export function BulkBar() {
             className="grid size-11 place-items-center rounded-full active:bg-white/10"
             items={[
               { label: 'Mark as Done', icon: <CircleCheck size={20} />, onClick: () => now({ type: 'complete' }) },
-              { label: 'Cancel', icon: <CircleX size={20} />, onClick: () => now({ type: 'cancel' }) },
               { label: 'Deadline…', icon: <Flag size={20} />, onClick: () => open('deadline') },
+              { label: 'Mark as Canceled', icon: <CircleX size={20} />, onClick: () => now({ type: 'cancel' }) },
               { label: 'Select All', icon: <ListChecks size={20} />, onClick: () => sel.all(shown.map((t) => t.id)) },
             ]}
           />
