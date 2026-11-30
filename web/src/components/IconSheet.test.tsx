@@ -34,6 +34,13 @@ it('saves a tapped colour when an icon is set', () => {
   expect(onPick).toHaveBeenCalledWith('wallet', 'red')
 })
 
+it('only changes the colour when no icon is set', () => {
+  const onPick = render({ icon: null, color: null })
+  act(() => button('red')!.click())
+  expect(onPick).not.toHaveBeenCalled()
+  expect(button('red')!.getAttribute('aria-pressed')).toBe('true')
+})
+
 it('offers Remove icon only when one is set', () => {
   render({ icon: null, color: null })
   expect(button('Remove icon')).toBeUndefined()

@@ -51,7 +51,8 @@ export function IconSheet({
             </button>
           ))}
         </div>
-        <div className="mt-3 flex shrink-0 justify-between border-t border-bg3 pt-3">
+        {/* Two rows of four: eight 44 px tap targets do not fit one row on a phone. */}
+        <div className="mt-3 grid shrink-0 grid-cols-4 justify-items-center gap-y-1 border-t border-bg3 pt-3">
           {ICON_COLORS.map((c) => (
             <button
               key={c}
@@ -62,9 +63,9 @@ export function IconSheet({
                 setSelected(c)
                 if (icon) onPick(icon, c)
               }}
-              className="grid size-9 place-items-center rounded-full aria-pressed:ring-2 aria-pressed:ring-fg0"
+              className="grid size-11 place-items-center rounded-full aria-pressed:ring-2 aria-pressed:ring-fg0"
             >
-              <span className="size-6 rounded-full" style={{ background: colorVar(c) }} />
+              <span className="size-7 rounded-full" style={{ background: colorVar(c) }} />
             </button>
           ))}
         </div>

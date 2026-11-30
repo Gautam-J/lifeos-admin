@@ -55,6 +55,19 @@ describe('groupByPlace', () => {
       ['p:40', 'Done one'],
     ])
   })
+
+  it('carries the icon and its colour for areas, projects and other projects', () => {
+    const icon = { icon: 'wallet', icon_color: 'green' }
+    const sb: Sidebar = {
+      ...home,
+      areas: [{ ...home.areas[0], ...icon, projects: [{ ...home.areas[0].projects[0], ...icon }] }],
+      projects: [{ ...home.projects[0], ...icon }],
+      other_projects: [{ ...home.other_projects[0], ...icon }],
+    }
+    const groups = groupByPlace([row(1, 1, null), row(2, null, 10), row(3, null, 30), row(4, null, 40)], sb)
+    expect(groups.map((g) => g.key)).toEqual(['a:1', 'p:10', 'p:30', 'p:40'])
+    for (const g of groups) expect(g).toMatchObject(icon)
+  })
 })
 
 describe('completeMessage', () => {
