@@ -70,6 +70,7 @@ func TestBackfillThings(t *testing.T) {
 	ctx := context.Background()
 	admin, _ := testdb.NewAdmin(t)
 	seedThings(t, admin)
+	seeded := lists(t, admin) // the trigger of 00005 gives each row a sort_order, which the rows that do not match keep
 
 	var updatedBefore time.Time
 	if err := admin.QueryRow(ctx, `select updated_at from todos where title = 't-inbox'`).Scan(&updatedBefore); err != nil {
@@ -88,8 +89,8 @@ func TestBackfillThings(t *testing.T) {
 		"t-inbox": {"inbox", f(3)}, "t-anytime": {"anytime", f(7.5)},
 		// start 2 with a null start_on is someday; with any start_on, past or future, it is anytime.
 		"t-someday": {"someday", f(9)}, "t-past": {"anytime", f(11)}, "t-future": {"anytime", f(12)},
-		"t-nomatch": {"inbox", nil},
-		"o-free":    {"inbox", nil}, "o-linked": {"anytime", nil}, "o-set": {"someday", nil},
+		"t-nomatch": {"inbox", seeded["t-nomatch"].Order},
+		"o-free":    {"inbox", seeded["o-free"].Order}, "o-linked": {"anytime", seeded["o-linked"].Order}, "o-set": {"someday", seeded["o-set"].Order},
 	}
 	if got := lists(t, admin); !reflect.DeepEqual(got, wantState) {
 		t.Errorf("state = %v, want %v", got, wantState)
