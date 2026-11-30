@@ -12,7 +12,8 @@ Design: `docs/superpowers/specs/2026-11-29-lifeos-admin-design.md`.
   `deploy/.env` with `TEST_PG_PASSWORD` for the tests that use a database.
 - `make build` builds the web app, then `bin/lifeos-admin`.
 - `make run` serves the app. It needs `LIFEOS_DATABASE_URL`,
-  `CF_ACCESS_TEAM`, `LIFEOS_AUD` and `LIFEOS_NTFY_TOKEN` in the environment.
+  `CF_ACCESS_TEAM`, `LIFEOS_AUD`, `LIFEOS_NTFY_TOKEN` and `LIFEOS_HOOK_KEY` in
+  the environment.
 - `make migrate` applies the migrations to `LIFEOS_MIGRATE_DATABASE_URL`. It
   refuses the live database (ports 5432, 5435, 6543) and any database
   without a schema `dryrun`; see the go-live runbook for the live run.
@@ -41,9 +42,19 @@ them. Its audience tag is on the page of the application.
 4. `make install` builds the binary and copies it to `/usr/local/bin`.
 5. `sudo cp deploy/lifeos-admin.service /etc/systemd/system/`, then
    `sudo systemctl daemon-reload && sudo systemctl enable --now lifeos-admin`.
-6. In `/etc/cloudflared/config.yml`, before the 404 rule:
+6. In the Cloudflare dashboard, add the Access application "LifeOS hook":
+   path `lifeos.neoquant.trade/hook`, policy Bypass, Everyone. The ntfy
+   buttons POST to `/hook/r/{id}/{action}?n=…&s=…` from the phone, which has
+   no Access login; the app checks the signature (`LIFEOS_HOOK_KEY`) itself.
+   `LIFEOS_HOOK_KEY` is 32 random bytes in hex (`openssl rand -hex 32`),
+   in `deploy/.env`.
+7. In `/etc/cloudflared/config.yml`, before the 404 rule, and with the hook
+   rule (no `access`) before the app rule:
 
    ```yaml
+     - hostname: lifeos.neoquant.trade
+       path: ^/hook/
+       service: http://127.0.0.1:8600
      - hostname: lifeos.neoquant.trade
        service: http://127.0.0.1:8600
        originRequest:
@@ -54,12 +65,15 @@ them. Its audience tag is on the page of the application.
              - <AUD>
    ```
 
-7. `sudo systemctl restart cloudflared`.
-8. Check from the Pi:
+8. `sudo systemctl restart cloudflared`.
+9. Check from the Pi:
    - `curl -s -o /dev/null -w '%{http_code}' https://lifeos.neoquant.trade/`
      gives `302` or `401`: Access answers, not the app.
    - `curl -s -o /dev/null -w '%{http_code}' -H 'Cf-Access-Jwt-Assertion: x' http://127.0.0.1:8600/`
      gives `403`.
+   - `curl -s -o /dev/null -w '%{http_code}' -X POST 'https://lifeos.neoquant.trade/hook/r/1/done?n=1&s=x'`
+     gives `403`: the app answers (bad signature), not Access. `/` still
+     gives `302`.
 
 ## Go-live runbook (Task 17)
 
@@ -165,6 +179,33 @@ to their template (`repeat_of`), every repeat rule (`recurrences`), and the
 order (`sort_order`) and trash (`trashed`) of areas and projects, so an area or
 project trashed since go-live is back in the lists. Copies made since stay as
 plain to-dos. If that matters, restore from the backup of step 2 instead.
+
+## Release 3b go-live runbook
+
+Migrations 00009 and 00010: sent reminders lose `remind_at` and keep
+`notified_at`; areas and projects get `icon` and `icon_color`, the emoji
+leave the names and `areas.emoji` is dropped. Do "First deploy" steps 6 to 9
+for the hook route first (add `LIFEOS_HOOK_KEY` to `deploy/.env`), then, from
+the repository, with the same subshell pattern as release 2 (never type the
+live URL):
+
+1. **Stop the app.** `sudo systemctl stop lifeos-admin`. The old binary must
+   not run while the migration drops `areas.emoji`.
+2. **Backup.** `docker exec supabase-db pg_dump -U supabase_admin -d postgres -n public -n lifeos_admin --no-owner -Fc > ~/backups/lifeos-before-release3b-$(date +%F).dump`,
+   and `cp /usr/local/bin/lifeos-admin ~/backups/lifeos-admin-release3a`.
+3. **Migrate.** `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`
+   prints `applied 9`, `applied 10`.
+4. **Install and start.** `make install`, then `sudo systemctl start lifeos-admin`.
+5. **Smoke checks.** The `curl` checks of "First deploy" step 9, and
+   `journalctl -u lifeos-admin -n 50 --no-pager` shows `lifeos-admin is
+   listening` and no `ERROR`.
+6. **Phone.** A reminder shows 3 buttons (Done, In 1 hour, Tomorrow 9:00);
+   each acts, and a second tap does nothing.
+
+To go back: stop the app, `migrate down --live` twice, put the release 3a
+binary back and start it. `migrate down` restores an empty `areas.emoji`
+column; it does not bring back the emoji in the names or the cleared reminder
+times: restore from the backup of step 2 for those.
 
 ## Spike (2026-11-29)
 
