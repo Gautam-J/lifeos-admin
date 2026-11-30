@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Search as SearchIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Screen } from '../components/Screen'
+import { useFocusOnMount } from '../keyboard'
 import { TodoList } from '../components/TodoRow'
 import { searchQuery } from '../queries'
 import { KeepProvider, useKeep } from '../useAct'
@@ -10,6 +11,8 @@ import { KeepProvider, useKeep } from '../useAct'
 export default function Search() {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  useFocusOnMount(field)
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 250)
     return () => clearTimeout(t)
@@ -19,6 +22,7 @@ export default function Search() {
   return (
     <Screen title="Quick Find" icon={<SearchIcon size={26} color="#8b8f97" className="shrink-0" />}>
       <input
+        ref={field}
         type="search"
         autoFocus
         aria-label="Quick Find"

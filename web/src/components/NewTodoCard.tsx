@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@t
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { today } from '../actions'
 import { createTodo } from '../api'
+import { useFocusOnMount } from '../keyboard'
 import type { Target, Todo } from '../types'
 import { refetchWhenIdle } from '../useAct'
 import { ListIcon } from './ListIcon'
@@ -92,6 +93,7 @@ export function NewTodoCard({ target, onDone }: { target: Target; onDone(): void
     },
     onSettled: () => refetchWhenIdle(qc),
   })
+  useFocusOnMount(ref)
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'nearest' })
   }, [])

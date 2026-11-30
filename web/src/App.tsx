@@ -6,6 +6,7 @@ import { LIST_TITLES } from './components/ListIcon'
 import { Toast } from './components/Toast'
 import { UndoBar } from './components/UndoBar'
 import { useLiveRefresh } from './events'
+import { KeyboardProxy } from './keyboard'
 import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      <KeyboardProxy />
       <Toast />
       <UndoBar />
     </>

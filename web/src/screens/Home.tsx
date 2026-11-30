@@ -5,6 +5,7 @@ import { Link, NavLink, useNavigate } from 'react-router'
 import type { ListName, Project } from '../api'
 import { AddButton } from '../components/AddButton'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
+import { primeKeyboard } from '../keyboard'
 import { sidebarQuery } from '../queries'
 
 const GROUPS: ListName[][] = [['inbox'], ['today', 'upcoming', 'anytime', 'someday'], ['logbook', 'trash']]
@@ -36,6 +37,7 @@ export default function Home() {
     <div className="pt-[calc(env(safe-area-inset-top)+16px)] pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)] pb-[calc(env(safe-area-inset-bottom)+88px)] select-none">
       <Link
         to="/search"
+        onClick={primeKeyboard}
         className="flex h-[39px] items-center justify-center gap-1.5 rounded-full bg-[#1f2228] text-[17px] text-[#8b8f97] active:bg-[#2a2e35]"
       >
         <Search size={19} strokeWidth={2.2} />
@@ -106,7 +108,13 @@ export default function Home() {
       })}
 
       {/* + on Home adds to the Inbox, as in Things: it opens the Inbox with the new to-do card */}
-      <AddButton onClick={() => navigate('/inbox', { state: { add: true } })} className="min-[900px]:hidden" />
+      <AddButton
+        onClick={() => {
+          primeKeyboard()
+          navigate('/inbox', { state: { add: true } })
+        }}
+        className="min-[900px]:hidden"
+      />
     </div>
   )
 }
