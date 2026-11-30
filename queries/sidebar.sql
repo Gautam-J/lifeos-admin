@@ -8,6 +8,10 @@ select id, name, coalesce(emoji, '')::text as emoji from public.areas where id =
 select id, name, area_id, status::text as status from public.projects
 where status = 'active' order by name, id;
 
+-- name: ListOtherProjects :many
+select id, name, area_id, status::text as status from public.projects
+where status in ('done', 'canceled') order by name, id;
+
 -- name: GetProject :one
 select id, name, area_id, coalesce(status, '')::text as status from public.projects where id = $1;
 

@@ -31,10 +31,11 @@ type Area struct {
 }
 
 type Sidebar struct {
-	Areas []Area    `json:"areas"`
-	Loose []Project `json:"projects"` // active projects without an area
-	Today int       `json:"today"`
-	Inbox int       `json:"inbox"`
+	Areas  []Area    `json:"areas"`
+	Loose  []Project `json:"projects"`       // active projects without an area
+	Others []Project `json:"other_projects"` // done or canceled: their to-dos still name them
+	Today  int       `json:"today"`
+	Inbox  int       `json:"inbox"`
 }
 
 type ProjectTodos struct {
@@ -191,7 +192,14 @@ func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
 	if err != nil {
 		return Sidebar{}, err
 	}
-	sb := Sidebar{Areas: make([]Area, len(areas)), Loose: []Project{}}
+	others, err := s.q.ListOtherProjects(ctx)
+	if err != nil {
+		return Sidebar{}, err
+	}
+	sb := Sidebar{Areas: make([]Area, len(areas)), Loose: []Project{}, Others: make([]Project, len(others))}
+	for i, r := range others {
+		sb.Others[i] = Project(r)
+	}
 	byID := map[int64]int{}
 	for i, a := range areas {
 		sb.Areas[i] = Area{ID: a.ID, Name: a.Name, Emoji: a.Emoji, Projects: []Project{}}

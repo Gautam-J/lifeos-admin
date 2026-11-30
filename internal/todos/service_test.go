@@ -251,6 +251,38 @@ func TestSidebarCounts(t *testing.T) {
 	}
 }
 
+// Rows of a done or canceled project still name it (Logbook, Search).
+func TestSidebarOtherProjects(t *testing.T) {
+	admin, app := testdb.NewAdmin(t)
+	s := NewService(app, func() time.Time { return testNow })
+	ctx := context.Background()
+	var a int64
+	admin.QueryRow(ctx, `insert into areas (name) values ('Home') returning id`).Scan(&a)
+	for _, sql := range []string{
+		`insert into projects (name, area_id, status) values ('active', ` + itoa(a) + `, 'active')`,
+		`insert into projects (name, area_id, status) values ('done', ` + itoa(a) + `, 'done')`,
+		`insert into projects (name, status) values ('canceled', 'canceled')`,
+	} {
+		if _, err := admin.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb, err := s.Sidebar(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range sb.Others {
+		names = append(names, p.Name+"/"+p.Status)
+	}
+	if !slices.Equal(names, []string{"canceled/canceled", "done/done"}) {
+		t.Errorf("others = %v", names)
+	}
+	if len(sb.Areas) != 1 || len(sb.Areas[0].Projects) != 1 || sb.Areas[0].Projects[0].Name != "active" || len(sb.Loose) != 0 {
+		t.Errorf("areas = %+v, loose = %+v", sb.Areas, sb.Loose)
+	}
+}
+
 func TestAreaAndProjectPages(t *testing.T) {
 	admin, app := testdb.NewAdmin(t)
 	s := NewService(app, func() time.Time { return testNow })
