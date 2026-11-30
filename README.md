@@ -102,6 +102,70 @@ backfill refuses to run: to redo it, run `backfill-things <csv> --again --live`.
 so lists, orders and reminders set since go-live are lost on a rollback; if
 that matters, restore from the backup of step 1 instead.
 
+## Release 2 go-live runbook
+
+Migrations 00005-00007 and the import of the 14 Things repeat templates. Do
+it in one sitting, before midnight IST (the four templates of the 1st get
+their December copy from the first pass after midnight), after `make test`,
+`make e2e` and a dry run of the same day pass on `feat/release-2`:
+`scripts/dryrun-r2.sh <fresh copy of main.sqlite>` must end with `DRY RUN
+PASSED` (it also builds `bin/lifeos-admin`). The dry run of 30 Nov 2026 gave
+6297 to-dos, 2479 checklist items, 17 areas, 39 projects, 14 templates and
+`{Inserted:14 Skipped:0 Linked:3}`.
+
+Run every command from the repository. Each command that needs the live URL
+reads it from `deploy/.env` in a subshell, for that one command: never type
+the URL (it holds the password and would land in your shell history). `<dir>`
+(mode 700, made by `checks-r2.sh before`) holds a copy of your to-dos: keep it
+out of git.
+
+1. **Stop the app.** `sudo systemctl stop lifeos-admin`. It stays stopped until
+   step 8, so that no reminder or repeat pass writes between the checks
+   (preflight F27).
+2. **Backup.** `docker exec supabase-db pg_dump -U supabase_admin -d postgres -n public -n lifeos_admin --no-owner -Fc > ~/backups/lifeos-before-release2-$(date +%F).dump`,
+   then `docker exec -i supabase-db pg_restore -l < ~/backups/lifeos-before-release2-$(date +%F).dump | grep -E 'TABLE public todos|FUNCTION lifeos_admin'`
+   lists the table and the functions. Keep the release 1 binary:
+   `cp /usr/local/bin/lifeos-admin ~/backups/lifeos-admin-release1`.
+3. **Checks before.** `( set -a; . deploy/.env; set +a; export LIFEOS_CHECK_DATABASE_URL="$LIFEOS_MIGRATE_DATABASE_URL"; scripts/checks-r2.sh before <dir> )`.
+   Read-only. The counts must be the dry run's, apart from to-dos changed
+   since.
+4. **Migrate.** `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`
+   prints `applied 5`, `applied 6`, `applied 7`.
+5. **Import the repeats.** `python3 -I scripts/things_repeats.py <fresh copy of main.sqlite> > <dir>/repeats.json`,
+   then `( set -a; . deploy/.env; set +a; bin/lifeos-admin import-repeats <dir>/repeats.json --live )`.
+   Its last line must be `{Inserted:14 Skipped:0 Linked:3}` (the dry run's
+   line). A second run would print `{Inserted:0 Skipped:14 Linked:0}` and
+   change nothing.
+6. **Checks after.** `( set -a; . deploy/.env; set +a; export LIFEOS_CHECK_DATABASE_URL="$LIFEOS_MIGRATE_DATABASE_URL"; scripts/checks-r2.sh after <dir> )`.
+   Every line `ok`, then `CHECKS PASSED (after)`; together with the import
+   line of step 5 that is the go. The read-only check of ruling R2-6 is among
+   them; by hand it is
+   `docker exec -e PGOPTIONS='-c default_transaction_read_only=on' supabase-db psql -U supabase_admin -d postgres -X -At -c "select pg_get_userbyid(proowner), prosecdef, proconfig from pg_proc where proname = 'new_on_top'"`
+   → `supabase_admin|t|{"search_path=\"\""}`.
+7. **Install.** `make install` (it builds the web app and the binary).
+8. **Start the app.** `sudo systemctl start lifeos-admin`.
+9. **Smoke checks** (no iPhone needed):
+   - `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8600/` → `403`
+     (no Access token).
+   - `curl -s -o /dev/null -w '%{http_code}' https://lifeos.neoquant.trade/` → `302`.
+   - `journalctl -u lifeos-admin -n 50 --no-pager` shows `lifeos-admin is listening`
+     with `addr=127.0.0.1:8600` and `repeats: loop started`, and no `ERROR`.
+     After midnight IST it shows four `repeats: copy` lines with
+     `date=2026-12-01`.
+
+To go back (only if a step above fails): `sudo systemctl stop lifeos-admin`;
+if step 4 ran, `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate down --live )`
+three times (prints `reverted 7`, `6`, `5`; the release 2 build, which knows
+00005-00007) and `scripts/checks-r2.sh after --down <dir>` (same subshell as
+step 3): every row of the snapshot comes back equal, rows added since are
+counted on its `added` line; then `sudo install -m 0755 ~/backups/lifeos-admin-release1 /usr/local/bin/lifeos-admin`
+and `sudo systemctl start lifeos-admin`. `migrate down` loses what lives
+only in the new columns: the Today order (`today_order`), the links of copies
+to their template (`repeat_of`), every repeat rule (`recurrences`), and the
+order (`sort_order`) and trash (`trashed`) of areas and projects, so an area or
+project trashed since go-live is back in the lists. Copies made since stay as
+plain to-dos. If that matters, restore from the backup of step 2 instead.
+
 ## Spike (2026-11-29)
 
 Gautam runs these on his iPhone.
