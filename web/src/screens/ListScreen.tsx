@@ -31,6 +31,9 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
   // while the rows' own sidebar observers refetch it, so the rows do not flicker.)
   const grouped = name === 'anytime' || name === 'someday'
   const waiting = !sidebar && isPending && errorUpdateCount === 0
+  // Rows drag in the Inbox, in Today (its own order) and in each group of
+  // Anytime and Someday; not when those show ungrouped.
+  const reorder = name === 'logbook' || name === 'trash' ? undefined : { kind: name === 'today' ? ('today' as const) : ('todos' as const), key: listQuery(name).queryKey }
   return (
     <Screen
       title={LIST_TITLES[name]}
@@ -39,18 +42,18 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     >
       <div className="mt-5">
         <KeepProvider value={keep}>
-          {rows && !waiting && !(grouped && sidebar) && <TodoList todos={rows} />}
+          {rows && !waiting && !(grouped && sidebar) && <TodoList todos={rows} reorder={grouped ? undefined : reorder} />}
           {rows &&
             grouped &&
             sidebar &&
             groupByPlace(rows, sidebar).map((g) =>
               g.kind === 'none' ? (
-                <TodoList key={g.key} todos={g.todos} />
+                <TodoList key={g.key} todos={g.todos} reorder={reorder} />
               ) : (
                 <section key={g.key} aria-label={g.name} className="mt-8 first:mt-0">
                   <PlaceHeader kind={g.kind} id={g.id!} name={g.name!} />
                   <div className="mt-1">
-                    <TodoList todos={g.todos} hidePlace />
+                    <TodoList todos={g.todos} hidePlace reorder={reorder} />
                   </div>
                 </section>
               ),

@@ -15,7 +15,7 @@ export default function ProjectScreen({ id }: { id: number }) {
       target={{ kind: 'project', id }}
     >
       <div className="mt-5">
-        <KeepProvider value={keep}>{rows && <TodoList todos={rows} hidePlace />}</KeepProvider>
+        <KeepProvider value={keep}>{rows && <TodoList todos={rows} hidePlace reorder={{ kind: 'todos', key: projectQuery(id).queryKey }} />}</KeepProvider>
       </div>
     </Screen>
   )

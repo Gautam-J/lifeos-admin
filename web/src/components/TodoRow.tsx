@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryKey } from '@tanstack/react-query'
 import { Bell, File, Flag, List } from 'lucide-react'
 import { useLocation } from 'react-router'
 import { deadlineText, listOf, todayIST } from '../dates'
@@ -6,7 +6,9 @@ import { placeOf } from '../place'
 import { sidebarQuery } from '../queries'
 import type { Todo } from '../types'
 import { useAct, useScreenKeep } from '../useAct'
+import { useReorder } from '../useReorder'
 import { ListIcon } from './ListIcon'
+import { SortableList } from './Sortable'
 import { TodoCard } from './TodoCard'
 import { TodoCheckbox } from './TodoCheckbox'
 
@@ -24,7 +26,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
   const star = listOf(todo, today) === 'today' && path !== '/today'
   const deadline = todo.due_on && deadlineText(todo.due_on, today)
   return (
-    <div className="flex min-h-11 items-center">
+    <div className="drag-row flex min-h-11 items-center">
       <TodoCheckbox todo={todo} />
       <button
         type="button"
@@ -90,26 +92,41 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
 // The rows of a list. A tap on a row opens its card in place; the screen's
 // keep holds which one is open. A new row has a negative id until the
 // server answers: inert, it takes no tap, key or focus until then.
-export function TodoList({ todos, hidePlace, badge }: { todos: Todo[]; hidePlace?: boolean; badge?: (t: Todo) => string | null }) {
+// reorder: the rows drag (decision 17) and the order is saved as kind, in
+// the cached data of key; not while a card is open.
+export function TodoList({
+  todos,
+  hidePlace,
+  badge,
+  reorder,
+}: {
+  todos: Todo[]
+  hidePlace?: boolean
+  badge?: (t: Todo) => string | null
+  reorder?: { kind: 'todos' | 'today'; key: QueryKey }
+}) {
   const keep = useScreenKeep()
+  const save = useReorder(reorder?.kind ?? 'todos', reorder?.key ?? [])
   return (
     <ul>
-      {todos.map((t) => (
-        <li key={t.id} inert={t.id < 0}>
-          {keep?.open === t.id ? (
-            <TodoCard
-              todo={t}
-              onClose={() => {
-                keep.setOpen(null)
-                // The focus goes back to the row, or to the screen's title when the row has left the list.
-                requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
-              }}
-            />
-          ) : (
-            <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
-          )}
-        </li>
-      ))}
+      <SortableList items={todos} id={(t) => t.id} onReorder={save} disabled={!reorder || keep?.open != null}>
+        {(t, drag) => (
+          <li ref={drag.ref} style={drag.style} {...drag.handleProps} inert={t.id < 0} className={`rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec] ${drag.dragging ? 'bg-[#1c1d21] shadow-lg shadow-black/60' : ''}`}>
+            {keep?.open === t.id ? (
+              <TodoCard
+                todo={t}
+                onClose={() => {
+                  keep.setOpen(null)
+                  // The focus goes back to the row, or to the screen's title when the row has left the list.
+                  requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-todo="${t.id}"]`) ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
+                }}
+              />
+            ) : (
+              <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
+            )}
+          </li>
+        )}
+      </SortableList>
     </ul>
   )
 }

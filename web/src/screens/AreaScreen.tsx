@@ -13,6 +13,7 @@ export default function AreaScreen({ id }: { id: number }) {
   const { data } = useQuery(areaQuery(id))
   const [rows = [], keep] = useKeep(data && [...data.todos, ...data.projects.flatMap((p) => p.todos)])
   const inProjects = new Set(data?.projects.map((p) => p.project.id))
+  const reorder = { kind: 'todos' as const, key: areaQuery(id).queryKey }
   return (
     <Screen
       title={data?.area.name ?? ''}
@@ -21,7 +22,7 @@ export default function AreaScreen({ id }: { id: number }) {
     >
       <KeepProvider value={keep}>
         <div className="mt-5">
-          <TodoList todos={rows.filter((t) => !inProjects.has(t.project_id ?? 0))} hidePlace />
+          <TodoList todos={rows.filter((t) => !inProjects.has(t.project_id ?? 0))} hidePlace reorder={reorder} />
         </div>
         {data?.projects.map(({ project }) => (
           <section key={project.id} aria-label={project.name} className="mt-8">
@@ -35,7 +36,7 @@ export default function AreaScreen({ id }: { id: number }) {
               </Link>
             </h2>
             <div className="mt-1">
-              <TodoList todos={rows.filter((t) => t.project_id === project.id)} hidePlace />
+              <TodoList todos={rows.filter((t) => t.project_id === project.id)} hidePlace reorder={reorder} />
             </div>
           </section>
         ))}

@@ -23,6 +23,13 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* A long press drags a row: no iOS menu and no text selection on it. */
+.drag-row {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

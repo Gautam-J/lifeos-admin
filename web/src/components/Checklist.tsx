@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { Check, Plus, X } from 'lucide-react'
+import { Check, Menu, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { addChecklistItem, deleteChecklistItem, setChecklistItem, type ChecklistItem } from '../api'
 import { todoQuery } from '../queries'
 import type { Todo } from '../types'
 import { refetchWhenIdle } from '../useAct'
+import { useReorder } from '../useReorder'
+import { SortableList } from './Sortable'
 import { showToast } from './Toast'
 
 export type Op =
@@ -91,13 +93,14 @@ export function checklistOptions(qc: QueryClient, todo: Todo) {
 }
 
 // The checklist of a card: round boxes, a tap on the text renames, "+" adds,
-// ✕ on the last focused item deletes. Each change shows at once and goes
-// back with a toast when the server refuses it.
+// ✕ on the last focused item deletes, ≡ drags an item. Each change shows at
+// once and goes back with a toast when the server refuses it.
 export function Checklist({ todo, startAdding = false }: { todo: Todo; startAdding?: boolean }) {
   const todoId = todo.id
   const qc = useQueryClient()
   const { data } = useQuery(todoQuery(todoId))
   const { mutate } = useMutation(checklistOptions(qc, todo))
+  const reorder = useReorder('checklist', todoQuery(todoId).queryKey)
   const [active, setActive] = useState<number | null>(null)
   const [adding, setAdding] = useState(startAdding)
   const [draft, setDraft] = useState('')
@@ -112,35 +115,46 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
   return (
     <div className="mt-1 ml-[34px]">
       <ul aria-label="Checklist">
-        {data?.checklist.map((item) => (
-          <li key={item.id} className="flex items-center border-b border-white/10">
-            {/* a new item waits for its id before it can change */}
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={item.done}
-              aria-label={item.title}
-              disabled={item.id < 0}
-              onClick={() => mutate({ type: 'set', item, patch: { done: !item.done } })}
-              className="-ml-[14px] grid size-11 shrink-0 place-items-center"
-            >
-              <span className={`grid size-[15px] place-items-center rounded-full border-[1.5px] ${item.done ? 'border-[#4a80ec] bg-[#4a80ec]' : 'border-[#6f737b]'}`}>
-                {item.done && <Check size={10} strokeWidth={4} />}
-              </span>
-            </button>
-            <Title item={item} onFocus={() => setActive(item.id)} onRename={(title) => mutate({ type: 'set', item, patch: { title } })} />
-            {active === item.id && item.id > 0 && (
+        <SortableList items={data?.checklist ?? []} id={(i) => i.id} onReorder={reorder} handle>
+          {(item, drag) => (
+            <li ref={drag.ref} style={drag.style} className={`flex items-center border-b border-white/10 ${drag.dragging ? 'bg-[#2a2d33]' : ''}`}>
+              {/* a new item waits for its id before it can change */}
               <button
                 type="button"
-                aria-label={`Delete ${item.title}`}
-                onClick={() => mutate({ type: 'delete', item })}
-                className="-mr-3 grid size-11 shrink-0 place-items-center text-[#8b8f97]"
+                role="checkbox"
+                aria-checked={item.done}
+                aria-label={item.title}
+                disabled={item.id < 0}
+                onClick={() => mutate({ type: 'set', item, patch: { done: !item.done } })}
+                className="-ml-[14px] grid size-11 shrink-0 place-items-center"
               >
-                <X size={16} />
+                <span className={`grid size-[15px] place-items-center rounded-full border-[1.5px] ${item.done ? 'border-[#4a80ec] bg-[#4a80ec]' : 'border-[#6f737b]'}`}>
+                  {item.done && <Check size={10} strokeWidth={4} />}
+                </span>
               </button>
-            )}
-          </li>
-        ))}
+              <Title item={item} onFocus={() => setActive(item.id)} onRename={(title) => mutate({ type: 'set', item, patch: { title } })} />
+              {active === item.id && item.id > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Delete ${item.title}`}
+                  onClick={() => mutate({ type: 'delete', item })}
+                  className="grid size-11 shrink-0 place-items-center text-[#8b8f97]"
+                >
+                  <X size={16} />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={`Reorder ${item.title}`}
+                disabled={item.id < 0}
+                {...drag.handleProps}
+                className="drag-row -mr-3 grid size-11 shrink-0 place-items-center rounded-lg text-[#8b8f97] outline-none focus-visible:ring-2 focus-visible:ring-[#4a80ec]"
+              >
+                <Menu size={16} />
+              </button>
+            </li>
+          )}
+        </SortableList>
       </ul>
       {adding ? (
         <input
