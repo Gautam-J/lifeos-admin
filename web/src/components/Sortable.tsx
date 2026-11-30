@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useCallback, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 // ref and style go on the row; handleProps on what is dragged: the row
 // itself, or its handle (handle). No role: a row holds buttons of its own.
@@ -64,6 +64,8 @@ export function SortableList<T>({
   if (dropped && dropped.was !== ids.join()) setDropped(null)
   const order = dropped && dropped.was === ids.join() ? dropped.ids : ids
   const byId = new Map(items.map((t) => [id(t), t]))
+  // A list that unmounts mid-drag gets no onDragEnd: drop the click guard here too.
+  useEffect(() => () => window.removeEventListener('click', noClick, true), [])
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     allowClick()
