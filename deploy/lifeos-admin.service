@@ -22,7 +22,7 @@ DynamicUser=yes
 # PID 1 reads the file as root, before the service drops its privileges, so
 # the dynamic user needs no right on it. The service needs
 # LIFEOS_DATABASE_URL, CF_ACCESS_TEAM and LIFEOS_AUD, and from Task 10 on
-# LIFEOS_NTFY_TOKEN. LIFEOS_NTFY_URL, LIFEOS_NTFY_TOPIC and
+# LIFEOS_NTFY_TOKEN and LIFEOS_HOOK_KEY. LIFEOS_NTFY_URL, LIFEOS_NTFY_TOPIC and
 # LIFEOS_PUBLIC_URL have defaults. Each other key of deploy/.env is in
 # UnsetEnvironment.
 EnvironmentFile=/home/gautam/lifeos-admin/deploy/.env

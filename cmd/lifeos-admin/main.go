@@ -25,6 +25,7 @@ import (
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/backfill"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/hook"
 	"github.com/Gautam-J/lifeos-admin/internal/reminders"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 	"github.com/Gautam-J/lifeos-admin/internal/web"
@@ -103,11 +104,16 @@ func envOr(name, def string) string {
 }
 
 func serve() error {
-	env, err := requireEnv(os.Getenv, "LIFEOS_DATABASE_URL", "CF_ACCESS_TEAM", "LIFEOS_AUD", "LIFEOS_NTFY_TOKEN")
+	env, err := requireEnv(os.Getenv, "LIFEOS_DATABASE_URL", "CF_ACCESS_TEAM", "LIFEOS_AUD", "LIFEOS_NTFY_TOKEN", "LIFEOS_HOOK_KEY")
 	if err != nil {
 		return err
 	}
 	databaseURL, team, aud, ntfyToken := env[0], env[1], env[2], env[3]
+	// The error does not hold the value: it is a secret.
+	hookKey, err := hook.ParseKey(env[4])
+	if err != nil {
+		return fmt.Errorf("LIFEOS_HOOK_KEY: %w", err)
+	}
 	ntfyURL := envOr("LIFEOS_NTFY_URL", "http://127.0.0.1:2586")
 	ntfyTopic := envOr("LIFEOS_NTFY_TOPIC", "lifeos-reminders")
 	publicURL := envOr("LIFEOS_PUBLIC_URL", "https://lifeos.neoquant.trade")
@@ -133,7 +139,7 @@ func serve() error {
 	loopDone := make(chan struct{})
 	go func() {
 		defer close(loopDone)
-		reminders.Run(listenCtx, pool, reminders.NewNtfy(ntfyURL, ntfyTopic, ntfyToken, publicURL), 30*time.Second, time.Now)
+		reminders.Run(listenCtx, pool, reminders.NewNtfy(ntfyURL, ntfyTopic, ntfyToken, publicURL, hookKey), 30*time.Second, time.Now)
 	}()
 	svc := todos.NewService(pool, time.Now)
 	copiesDone := make(chan struct{})

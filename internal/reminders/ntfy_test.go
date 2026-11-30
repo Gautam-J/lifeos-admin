@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Gautam-J/lifeos-admin/internal/hook"
 	"github.com/Gautam-J/lifeos-admin/internal/reminders"
 )
 
@@ -23,8 +24,12 @@ func TestNtfyRequest(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	s := reminders.NewNtfy(srv.URL, "lifeos-reminders", "tk_secret", "https://lifeos.example")
-	r := reminders.Reminder{ID: 42, Title: "Buy café au lait ☕", RemindAt: time.Now()}
+	key := []byte("0123456789abcdef0123456789abcdef")
+	s := reminders.NewNtfy(srv.URL, "lifeos-reminders", "tk_secret", "https://lifeos.example", key)
+	r := reminders.Reminder{ID: 42, Title: "Buy café au lait ☕", RemindAt: time.Now(), Notified: time.Now()}
+	btn := func(label, action string) string {
+		return "http, " + label + ", " + hook.URL("https://lifeos.example", key, 42, action, r.Notified.Unix()) + ", method=POST, clear=true"
+	}
 	if err := s.Send(context.Background(), r); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -35,11 +40,14 @@ func TestNtfyRequest(t *testing.T) {
 		"Authorization": "Bearer tk_secret",
 		"Title":         "Reminder",
 		"Tags":          "bell",
-		"Click":         "https://lifeos.example/t/42",
+		"Actions":       btn("Done", "done") + "; " + btn("In 1 hour", "hour") + "; " + btn("Tomorrow 9:00", "tomorrow"),
 	} {
 		if v := got.Header.Get(k); v != want {
 			t.Errorf("header %s = %q, want %q", k, v, want)
 		}
+	}
+	if v := got.Header.Get("Click"); v != "" {
+		t.Errorf("Click header = %q, want none", v)
 	}
 	if body != r.Title {
 		t.Errorf("body = %q, want %q", body, r.Title)
@@ -52,7 +60,7 @@ func TestNtfyNon2xxIsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	err := reminders.NewNtfy(srv.URL, "t", "tk_secret", "https://x").Send(context.Background(), reminders.Reminder{ID: 1, Title: "x"})
+	err := reminders.NewNtfy(srv.URL, "t", "tk_secret", "https://x", nil).Send(context.Background(), reminders.Reminder{ID: 1, Title: "x"})
 	if err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("err = %v, want one with 403", err)
 	}
@@ -70,7 +78,7 @@ func TestNtfyTruncatesLongTitle(t *testing.T) {
 	defer srv.Close()
 
 	title := strings.Repeat("é☕", 1000) // 5000 bytes, runes of 2 and 3 bytes
-	if err := reminders.NewNtfy(srv.URL, "t", "tk", "https://x").Send(context.Background(), reminders.Reminder{ID: 1, Title: title}); err != nil {
+	if err := reminders.NewNtfy(srv.URL, "t", "tk", "https://x", nil).Send(context.Background(), reminders.Reminder{ID: 1, Title: title}); err != nil {
 		t.Fatal(err)
 	}
 	if len(body) > 1000 || !utf8.ValidString(body) || !strings.HasSuffix(body, "…") || !strings.HasPrefix(title, strings.TrimSuffix(body, "…")) {
