@@ -20,6 +20,8 @@ type Todo struct {
 	Trashed        bool       `json:"trashed"`
 	SortOrder      *float64   `json:"sort_order"`
 	TodayOrder     *float64   `json:"today_order"`
+	RepeatOf       *int64     `json:"repeat_of"`
+	Repeat         *Repeat    `json:"repeat"` // templates only
 	ChecklistTotal int        `json:"checklist_total"`
 	CreatedAt      time.Time  `json:"created_at"`
 }

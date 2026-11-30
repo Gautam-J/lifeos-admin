@@ -122,22 +122,29 @@ func serve() error {
 	listenCtx, stopListen := context.WithCancel(ctx)
 	defer stopListen()
 	go events.Listen(listenCtx, pool, hub)
-	// Deferred after pool.Close, so it runs first: the loop is over before
+	// Deferred after pool.Close, so it runs first: the loops are over before
 	// the pool closes.
 	loopDone := make(chan struct{})
 	go func() {
 		defer close(loopDone)
 		reminders.Run(listenCtx, pool, reminders.NewNtfy(ntfyURL, ntfyTopic, ntfyToken, publicURL), 30*time.Second, time.Now)
 	}()
+	svc := todos.NewService(pool, time.Now)
+	copiesDone := make(chan struct{})
+	go func() {
+		defer close(copiesDone)
+		todos.RunCopies(listenCtx, svc, time.Minute)
+	}()
 	defer func() {
 		stopListen()
 		<-loopDone
+		<-copiesDone
 	}()
 	handler := web.NewRouter(web.Deps{
 		Check:  access.NewCheck("https://"+team+".cloudflareaccess.com", aud),
 		Static: webui.Dist(),
 		Events: hub,
-		Todos:  todos.NewService(pool, time.Now),
+		Todos:  svc,
 	})
 
 	listener, err := net.Listen("tcp", listenAddr)

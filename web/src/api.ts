@@ -1,4 +1,4 @@
-import type { Action, Target, Todo } from './types'
+import type { Action, RepeatActionType, RepeatInput, Target, Todo } from './types'
 
 // The shapes of internal/web/api.go.
 export type Project = { id: number; name: string; area_id: number | null; status: string }
@@ -63,6 +63,10 @@ export const search = async (text: string) => (await call<{ todos: Todo[] }>('GE
 export const createTodo = async (title: string, notes: string, target: Target) =>
   (await call<{ todo: Todo }>('POST', '/api/todos', { title, notes, target })).todo
 export const act = async (id: number, action: Action) => (await call<{ todo: Todo }>('POST', `/api/todos/${id}/actions`, action)).todo
+export const setRepeat = async (id: number, input: RepeatInput) =>
+  (await call<{ todo: Todo }>('PUT', `/api/todos/${id}/repeat`, input)).todo
+export const repeatAction = async (id: number, type: RepeatActionType) =>
+  (await call<{ todo: Todo }>('POST', `/api/todos/${id}/repeat/actions`, { type })).todo
 export const bulk = async (ids: number[], action: Action) =>
   (await call<{ todos: Todo[] }>('POST', '/api/todos/bulk', { ids, action })).todos
 export const addChecklistItem = async (todoId: number, title: string) =>

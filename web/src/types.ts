@@ -14,9 +14,31 @@ export type Todo = {
   trashed: boolean
   sort_order: number | null
   today_order: number | null
+  repeat_of?: number | null
+  repeat?: Repeat | null // templates only
   checklist_total: number
   created_at: string
 }
+
+// Weekdays: 0 = Sunday … 6. month_day -1 = the last day; nth -1 = the last weekday.
+export type RepeatRule = {
+  unit: 'day' | 'week' | 'month' | 'year'
+  every: number
+  weekdays?: number[]
+  month_day?: number
+  nth?: number
+  month?: number
+}
+
+export type Repeat = RepeatRule & {
+  next_on: string
+  remind_time: string | null // "HH:MM" in IST
+  paused: boolean
+  next_dates: string[]
+}
+
+export type RepeatInput = { rule: RepeatRule; next_on: string; remind_time: string | null }
+export type RepeatActionType = 'pause' | 'resume' | 'stop' | 'next_copy'
 
 export type Action =
   | { type: 'title'; value: string }

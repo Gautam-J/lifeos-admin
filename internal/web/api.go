@@ -37,6 +37,8 @@ func (a *api) routes(r chi.Router) {
 	r.Post("/api/todos/bulk", a.bulk)
 	r.Get("/api/todos/{id}", a.get)
 	r.Post("/api/todos/{id}/actions", a.act)
+	r.Put("/api/todos/{id}/repeat", a.setRepeat)
+	r.Post("/api/todos/{id}/repeat/actions", a.repeatAction)
 	r.Post("/api/todos/{id}/checklist", a.addItem)
 	r.Patch("/api/checklist/{id}", a.setItem)
 	r.Delete("/api/checklist/{id}", a.deleteItem)
@@ -218,6 +220,42 @@ func (a *api) act(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := a.todos.Act(r.Context(), id, action)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todo": t})
+}
+
+func (a *api) setRepeat(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var in todos.RepeatInput
+	if !decode(w, r, &in) {
+		return
+	}
+	t, err := a.todos.SetRepeat(r.Context(), id, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"todo": t})
+}
+
+func (a *api) repeatAction(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Type string `json:"type"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	t, err := a.todos.RepeatAction(r.Context(), id, body.Type)
 	if err != nil {
 		fail(w, err)
 		return

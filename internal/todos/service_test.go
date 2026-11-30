@@ -182,12 +182,14 @@ func TestActNotFound(t *testing.T) {
 	if _, err := s.Act(context.Background(), 12345, Action{Type: "complete"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown id: err = %v", err)
 	}
+	// A template is found (release 2): Act refuses all but title, notes and
+	// move (TestActOnTemplate), and Get shows it without a Repeat until its rule exists.
 	tpl := seed(t, pool, `insert into todos (title, repeat_rule) values ('tpl', '{"every":"week"}')`)
-	if _, err := s.Act(context.Background(), tpl, Action{Type: "complete"}); !errors.Is(err, ErrNotFound) {
-		t.Errorf("template: err = %v", err)
+	if _, err := s.Act(context.Background(), tpl, Action{Type: "complete"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("template: err = %v, want ErrInvalid", err)
 	}
-	if _, _, err := s.Get(context.Background(), tpl); !errors.Is(err, ErrNotFound) {
-		t.Errorf("Get template: err = %v", err)
+	if got, _, err := s.Get(context.Background(), tpl); err != nil || got.Repeat != nil {
+		t.Errorf("Get template: %+v, %v", got, err)
 	}
 }
 

@@ -13,7 +13,8 @@ import (
 	"github.com/Gautam-J/lifeos-admin/internal/store"
 )
 
-// ErrNotFound is returned for an unknown id, and for a repeat template, which no list shows.
+// ErrNotFound is returned for an unknown id. Bulk and reorder also give it
+// for a repeat template, which no list function shows.
 var ErrNotFound = errors.New("not found")
 
 // ErrNotEmpty refuses to trash an area or a project that still holds
@@ -89,6 +90,8 @@ type todoRow struct {
 	Trashed        bool       `db:"trashed"`
 	SortOrder      *float64   `db:"sort_order"`
 	TodayOrder     *float64   `db:"today_order"`
+	RepeatOf       *int64     `db:"repeat_of"`
+	Repeat         *Repeat    `db:"-"` // filled after the scan (fillRepeats)
 	ChecklistTotal int        `db:"checklist_total"`
 	CreatedAt      time.Time  `db:"created_at"`
 }
@@ -97,7 +100,7 @@ type todoRow struct {
 // from is a table or function with alias t.
 func todoSelect(from string) string {
 	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
-		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order,
+		t.start_on::text as start_on, t.due_on::text as due_on, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order, t.repeat_of,
 		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at
 		from ` + from + ` t `
 }
@@ -170,7 +173,7 @@ func (s *Service) List(ctx context.Context, name string, offset int) ([]Todo, er
 	case "today":
 		from, args = "lifeos_admin.list_today($1::text::date)", []any{today}
 	case "upcoming":
-		from, args = "lifeos_admin.list_upcoming($1::text::date)", []any{today}
+		return s.upcoming(ctx, today)
 	case "anytime":
 		from, args = "lifeos_admin.list_anytime($1::text::date)", []any{today}
 	case "someday":
@@ -281,8 +284,9 @@ func (s *Service) Project(ctx context.Context, id int64) (ProjectTodos, error) {
 	return s.projectTodos(ctx, Project(p))
 }
 
+// Get returns any to-do, a repeat template with its Repeat too.
 func (s *Service) Get(ctx context.Context, id int64) (Todo, []ChecklistItem, error) {
-	t, err := one(ctx, s.pool, todoSelect("public.todos")+"where t.id = $1 and t.repeat_rule is null", id)
+	t, err := withRepeat(ctx, s.pool, id)
 	if err != nil {
 		return Todo{}, nil, err
 	}
@@ -317,9 +321,27 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 		return Todo{}, err
 	}
 	defer tx.Rollback(ctx)
-	stored, err := s.act(ctx, tx, id, a, s.now())
+	var template bool
+	err = tx.QueryRow(ctx, `select repeat_rule is not null from public.todos where id = $1`, id).Scan(&template)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Todo{}, ErrNotFound
+	} else if err != nil {
+		return Todo{}, err
+	}
+	// Title, notes and place shape the future copies; the rule has the date (F21).
+	if template && a.Type != "title" && a.Type != "notes" && a.Type != "move" {
+		return Todo{}, invalid("a repeat template takes only title, notes and move, not %q", a.Type)
+	}
+	stored, err := s.act(ctx, tx, id, a, s.now(), template)
 	if err != nil {
 		return Todo{}, err
+	}
+	if template {
+		ts := []Todo{stored}
+		if err := fillRepeats(ctx, tx, ts); err != nil {
+			return Todo{}, err
+		}
+		stored = ts[0]
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Todo{}, err
@@ -327,9 +349,10 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 	return stored, nil
 }
 
-// act applies a to the to-do id inside tx and returns the stored row.
-func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now time.Time) (Todo, error) {
-	t, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1 and t.repeat_rule is null for update of t", id)
+// act applies a to the to-do id inside tx and returns the stored row. A
+// repeat template counts as not found unless template is true.
+func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now time.Time, template bool) (Todo, error) {
+	t, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1 and (t.repeat_rule is null or $2) for update of t", id, template)
 	if err != nil {
 		return Todo{}, err
 	}

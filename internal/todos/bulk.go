@@ -42,7 +42,7 @@ func (s *Service) Bulk(ctx context.Context, ids []int64, a Action) ([]Todo, erro
 	now := s.now() // one instant: every row done at the same time
 	out := make([]Todo, len(ids))
 	for i, id := range ids {
-		if out[i], err = s.act(ctx, tx, id, a, now); err != nil {
+		if out[i], err = s.act(ctx, tx, id, a, now, false); err != nil {
 			return nil, err
 		}
 	}

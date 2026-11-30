@@ -1,0 +1,395 @@
+package todos
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Gautam-J/lifeos-admin/internal/repeats"
+	"github.com/Gautam-J/lifeos-admin/internal/testdb"
+)
+
+func newServiceAt(t *testing.T, now time.Time) (*Service, *pgxpool.Pool) {
+	t.Helper()
+	pool := testdb.New(t)
+	return NewService(pool, func() time.Time { return now }), pool
+}
+
+func ip(n int) *int { return &n }
+
+var (
+	weeklySunday = repeats.Rule{Unit: "week", Every: 1, Weekdays: []int{0}}
+	daily        = repeats.Rule{Unit: "day", Every: 1}
+	monthlyFirst = repeats.Rule{Unit: "month", Every: 1, MonthDay: ip(1)}
+)
+
+// makeTemplate creates an Inbox to-do and makes it repeat from next.
+func makeTemplate(t *testing.T, s *Service, title string, rule repeats.Rule, next string, remind *string) Todo {
+	t.Helper()
+	ctx := context.Background()
+	td, err := s.Create(ctx, title, "", Target{Kind: "inbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := s.SetRepeat(ctx, td.ID, RepeatInput{Rule: rule, NextOn: next, RemindTime: remind})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tpl
+}
+
+func copiesOf(t *testing.T, pool *pgxpool.Pool, tpl int64) []Todo {
+	t.Helper()
+	out, err := collect(context.Background(), pool, todoSelect("public.todos")+"where t.repeat_of = $1 order by t.start_on, t.id", tpl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func nextOn(t *testing.T, pool *pgxpool.Pool, tpl int64) string {
+	t.Helper()
+	var d string
+	if err := pool.QueryRow(context.Background(), `select next_on::text from recurrences where todo_id = $1`, tpl).Scan(&d); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// testNow is 30 Nov 2026 (a Monday) in IST.
+func TestSetRepeatMakesTemplate(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", nil)
+	if inList(t, s, "inbox", tpl.ID) {
+		t.Error("the template is still in the Inbox")
+	}
+	got, _, err := s.Get(ctx, tpl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Repeat == nil {
+		t.Fatal("Get gives no Repeat")
+	}
+	if got.Repeat.NextOn != "2026-12-06" {
+		t.Errorf("next_on = %s, want the Sunday 2026-12-06", got.Repeat.NextOn)
+	}
+	if want := []string{"2026-12-06", "2026-12-13", "2026-12-20"}; !slices.Equal(got.Repeat.NextDates, want) {
+		t.Errorf("next_dates = %v, want %v", got.Repeat.NextDates, want)
+	}
+	if got.StartOn != nil || got.RemindAt != nil {
+		t.Errorf("template keeps start_on %v remind_at %v", got.StartOn, got.RemindAt)
+	}
+	if n := len(copiesOf(t, pool, tpl.ID)); n != 0 {
+		t.Errorf("%d copies, want none before the Sunday", n)
+	}
+}
+
+func TestSetRepeatTodayMakesFirstCopy(t *testing.T) {
+	s, pool := newService(t)
+	tpl := makeTemplate(t, s, "stretch", daily, "2026-11-30", nil)
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || *cs[0].StartOn != "2026-11-30" {
+		t.Fatalf("copies %+v, want one on 2026-11-30", cs)
+	}
+	if !inList(t, s, "today", cs[0].ID) {
+		t.Error("the first copy is not in Today")
+	}
+	if d := nextOn(t, pool, tpl.ID); d != "2026-12-01" {
+		t.Errorf("next_on = %s, want 2026-12-01", d)
+	}
+}
+
+func TestSetRepeatInvalid(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	td, _ := s.Create(ctx, "x", "", Target{Kind: "inbox"})
+	bad := []RepeatInput{
+		{Rule: repeats.Rule{Unit: "week", Every: 1}, NextOn: "2026-12-01"},
+		{Rule: daily, NextOn: "tomorrow"},
+		{Rule: daily, NextOn: "2026-12-01", RemindTime: ptr("8am")},
+	}
+	for _, in := range bad {
+		if _, err := s.SetRepeat(ctx, td.ID, in); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: err = %v, want ErrInvalid", in, err)
+		}
+	}
+	if _, err := s.SetRepeat(ctx, 999999, RepeatInput{Rule: daily, NextOn: "2026-12-01"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown id: err = %v, want ErrNotFound", err)
+	}
+	if !inList(t, s, "inbox", td.ID) {
+		t.Error("a refused SetRepeat changed the to-do")
+	}
+}
+
+func TestSetRepeatEditsRule(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", nil)
+	got, err := s.SetRepeat(ctx, tpl.ID, RepeatInput{Rule: monthlyFirst, NextOn: "2026-12-01", RemindTime: ptr("09:15")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Repeat == nil || got.Repeat.Unit != "month" || got.Repeat.NextOn != "2026-12-01" || *got.Repeat.RemindTime != "09:15" {
+		t.Errorf("repeat after edit = %+v", got.Repeat)
+	}
+	if n := len(copiesOf(t, pool, tpl.ID)); n != 0 {
+		t.Errorf("%d copies after an edit, want none", n)
+	}
+}
+
+func TestCopyFields(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	area := seed(t, pool, `insert into areas (name) values ('Home')`)
+	td, _ := s.Create(ctx, "water plants", "the balcony too", Target{Kind: "area", ID: area})
+	item, _ := s.AddChecklistItem(ctx, td.ID, "fern")
+	s.AddChecklistItem(ctx, td.ID, "cactus")
+	if _, err := s.SetChecklistItem(ctx, item.ID, nil, ptr(true)); err != nil {
+		t.Fatal(err)
+	}
+	other, _ := s.Create(ctx, "older", "", Target{Kind: "anytime"})
+	if _, err := s.SetRepeat(ctx, td.ID, RepeatInput{Rule: daily, NextOn: "2026-11-30", RemindTime: ptr("08:30")}); err != nil {
+		t.Fatal(err)
+	}
+	cs := copiesOf(t, pool, td.ID)
+	if len(cs) != 1 {
+		t.Fatalf("%d copies, want 1", len(cs))
+	}
+	c := cs[0]
+	if c.Title != "water plants" || c.Notes != "the balcony too" || c.AreaID == nil || *c.AreaID != area || c.List != "anytime" ||
+		c.Status != "open" || *c.StartOn != "2026-11-30" || c.RepeatOf == nil || *c.RepeatOf != td.ID {
+		t.Errorf("copy = %+v", c)
+	}
+	if want := time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC); c.RemindAt == nil || !c.RemindAt.Equal(want) {
+		t.Errorf("remind_at = %v, want %v (08:30 IST)", c.RemindAt, want)
+	}
+	_, items, err := s.Get(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].Title != "fern" || items[0].Done || items[1].Title != "cactus" {
+		t.Errorf("copy checklist = %+v, want fern, cactus, not done", items)
+	}
+	var source string
+	pool.QueryRow(ctx, `select source from todos where id = $1`, c.ID).Scan(&source)
+	if source != "lifeos-admin" {
+		t.Errorf("source = %q", source)
+	}
+	today, _ := s.List(ctx, "today", 0)
+	if len(today) == 0 || today[0].ID != c.ID {
+		t.Errorf("Today = %v, want the copy first (before %d)", ids(today), other.ID)
+	}
+}
+
+func TestCopyAtISTMidnight(t *testing.T) {
+	s, pool := newServiceAt(t, time.Date(2026, 11, 30, 18, 31, 0, 0, time.UTC)) // 00:01 on 1 Dec IST
+	tpl := makeTemplate(t, s, "rent", monthlyFirst, "2026-12-01", nil)
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || *cs[0].StartOn != "2026-12-01" {
+		t.Fatalf("copies %+v, want one on 2026-12-01", cs)
+	}
+	if made, _, err := s.MakeCopies(context.Background()); err != nil || made != 0 {
+		t.Errorf("second pass made %d (%v), want 0", made, err)
+	}
+	if d := nextOn(t, pool, tpl.ID); d != "2027-01-01" {
+		t.Errorf("next_on = %s, want 2027-01-01", d)
+	}
+}
+
+func TestCatchUpMakesOneCopy(t *testing.T) {
+	s, pool := newService(t)
+	tpl := makeTemplate(t, s, "stretch", daily, "2026-12-01", nil)
+	if _, err := pool.Exec(context.Background(), `update recurrences set next_on = '2026-11-27', anchor_on = '2026-11-27'`); err != nil {
+		t.Fatal(err)
+	}
+	made, skipped, err := s.MakeCopies(context.Background())
+	if err != nil || made != 1 || skipped != 3 {
+		t.Fatalf("made %d skipped %d (%v), want 1 and 3", made, skipped, err)
+	}
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || *cs[0].StartOn != "2026-11-30" {
+		t.Errorf("copies %+v, want one dated today", cs)
+	}
+	if d := nextOn(t, pool, tpl.ID); d != "2026-12-01" {
+		t.Errorf("next_on = %s, want 2026-12-01", d)
+	}
+}
+
+func TestConcurrentTicksCopyOnce(t *testing.T) {
+	s, pool := newService(t)
+	var tpls []int64
+	for range 5 {
+		tpls = append(tpls, makeTemplate(t, s, "t", daily, "2026-12-01", nil).ID)
+	}
+	if _, err := pool.Exec(context.Background(), `update recurrences set next_on = '2026-11-30'`); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	total := 0
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			made, _, err := s.MakeCopies(context.Background())
+			if err != nil {
+				t.Error(err)
+			}
+			mu.Lock()
+			total += made
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	for _, id := range tpls {
+		if n := len(copiesOf(t, pool, id)); n != 1 {
+			t.Errorf("template %d: %d copies, want 1", id, n)
+		}
+	}
+	if total != 5 {
+		t.Errorf("made %d in all, want 5", total)
+	}
+}
+
+func TestPausedMakesNoCopy(t *testing.T) {
+	s, pool := newService(t)
+	tpl := makeTemplate(t, s, "t", daily, "2026-12-01", nil)
+	if _, err := s.RepeatAction(context.Background(), tpl.ID, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	pool.Exec(context.Background(), `update recurrences set next_on = '2026-11-30'`)
+	if made, _, err := s.MakeCopies(context.Background()); err != nil || made != 0 {
+		t.Errorf("made %d (%v), want 0", made, err)
+	}
+}
+
+func TestResumeSkipsPast(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "bins", weeklySunday, "2026-11-01", nil) // a copy for 29 Nov at once
+	s.RepeatAction(ctx, tpl.ID, "pause")
+	pool.Exec(ctx, `update recurrences set next_on = '2026-11-15'`)
+	got, err := s.RepeatAction(ctx, tpl.ID, "resume")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Repeat.Paused || got.Repeat.NextOn != "2026-12-06" {
+		t.Errorf("after resume %+v, want active, next 2026-12-06", got.Repeat)
+	}
+	if n := len(copiesOf(t, pool, tpl.ID)); n != 1 {
+		t.Errorf("%d copies, want the 1 from SetRepeat (none for the paused weeks)", n)
+	}
+}
+
+func TestStopTrashesTemplate(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "t", daily, "2026-11-30", nil)
+	got, err := s.RepeatAction(ctx, tpl.ID, "stop")
+	if err != nil || !got.Trashed {
+		t.Fatalf("stop = %+v, %v", got, err)
+	}
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || cs[0].Trashed {
+		t.Errorf("copies after stop = %+v, want the one copy kept", cs)
+	}
+	pool.Exec(ctx, `update recurrences set next_on = '2026-11-30'`)
+	if made, _, _ := s.MakeCopies(ctx); made != 0 {
+		t.Errorf("a stopped repeat made %d copies", made)
+	}
+	if inList(t, s, "trash", tpl.ID) {
+		t.Error("the template shows in the Trash")
+	}
+}
+
+func TestNextCopyNow(t *testing.T) {
+	s, pool := newService(t)
+	tpl := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", nil)
+	got, err := s.RepeatAction(context.Background(), tpl.ID, "next_copy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := copiesOf(t, pool, tpl.ID)
+	if len(cs) != 1 || *cs[0].StartOn != "2026-12-06" {
+		t.Errorf("copies %+v, want one for 2026-12-06", cs)
+	}
+	if got.Repeat.NextOn != "2026-12-13" {
+		t.Errorf("next_on = %s, want 2026-12-13", got.Repeat.NextOn)
+	}
+}
+
+func TestRepeatActionUnknown(t *testing.T) {
+	s, _ := newService(t)
+	tpl := makeTemplate(t, s, "t", daily, "2026-12-01", nil)
+	if _, err := s.RepeatAction(context.Background(), tpl.ID, "skip"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("err = %v, want ErrInvalid", err)
+	}
+	td, _ := s.Create(context.Background(), "plain", "", Target{Kind: "inbox"})
+	if _, err := s.RepeatAction(context.Background(), td.ID, "pause"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("plain to-do: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestCompletedTemplateMakesNoCopy(t *testing.T) {
+	s, pool := newService(t)
+	tpl := makeTemplate(t, s, "t", daily, "2026-12-01", nil)
+	pool.Exec(context.Background(), `update todos set status = 'done', done_at = now() where id = $1`, tpl.ID)
+	pool.Exec(context.Background(), `update recurrences set next_on = '2026-11-30'`)
+	if made, _, err := s.MakeCopies(context.Background()); err != nil || made != 0 {
+		t.Errorf("made %d (%v), want 0", made, err)
+	}
+}
+
+func TestUpcomingShowsProjection(t *testing.T) {
+	s, pool := newService(t)
+	ctx := context.Background()
+	later := seed(t, pool, `insert into todos (title, list, start_on) values ('later', 'anytime', '2026-12-10')`)
+	soon := seed(t, pool, `insert into todos (title, list, start_on) values ('soon', 'anytime', '2026-12-02')`)
+	bins := makeTemplate(t, s, "bins", weeklySunday, "2026-12-01", ptr("07:00"))
+	paused := makeTemplate(t, s, "paused", monthlyFirst, "2026-12-01", nil)
+	s.RepeatAction(ctx, paused.ID, "pause")
+	stopped := makeTemplate(t, s, "stopped", monthlyFirst, "2026-12-01", nil)
+	s.RepeatAction(ctx, stopped.ID, "stop")
+
+	got, err := s.List(ctx, "upcoming", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{soon, bins.ID, later, paused.ID}; !slices.Equal(ids(got), want) {
+		t.Fatalf("upcoming = %v, want %v", ids(got), want)
+	}
+	b := got[1]
+	if b.Repeat == nil || *b.StartOn != "2026-12-06" || b.RemindAt == nil || !b.RemindAt.Equal(time.Date(2026, 12, 6, 1, 30, 0, 0, time.UTC)) {
+		t.Errorf("projection = %+v", b)
+	}
+	if p := got[3]; p.Repeat == nil || !p.Repeat.Paused || p.StartOn != nil {
+		t.Errorf("paused = %+v", p)
+	}
+	if got[0].Repeat != nil {
+		t.Error("an ordinary to-do has a Repeat")
+	}
+}
+
+func TestActOnTemplate(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	tpl := makeTemplate(t, s, "t", daily, "2026-12-01", nil)
+	got, err := s.Act(ctx, tpl.ID, Action{Type: "title", Value: ptr("renamed")})
+	if err != nil || got.Title != "renamed" || got.Repeat == nil {
+		t.Errorf("title on a template = %+v, %v", got, err)
+	}
+	for _, a := range []Action{{Type: "complete"}, {Type: "when", Kind: "today"}, {Type: "trash"}} {
+		if _, err := s.Act(ctx, tpl.ID, a); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s on a template: err = %v, want ErrInvalid", a.Type, err)
+		}
+	}
+	if _, err := s.Bulk(ctx, []int64{tpl.ID}, Action{Type: "move", To: "none"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("bulk on a template: err = %v, want ErrNotFound", err)
+	}
+}

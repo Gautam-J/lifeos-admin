@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, ApiError, deleteChecklistItem, getList } from './api'
+import { act, ApiError, deleteChecklistItem, getList, repeatAction, setRepeat } from './api'
 
 const answer = (status: number, body: string, type = 'application/json') =>
   vi.fn().mockResolvedValue(new Response(status === 204 ? null : body, { status, headers: { 'Content-Type': type } }))
@@ -17,6 +17,18 @@ describe('api', () => {
       body: '{"type":"complete"}',
       signal: expect.any(AbortSignal),
     })
+  })
+
+  it('sends a repeat rule with PUT and a repeat action with POST', async () => {
+    const fetch = answer(200, '{"todo":{"id":7}}')
+    vi.stubGlobal('fetch', fetch)
+    const input = { rule: { unit: 'week' as const, every: 1, weekdays: [0] }, next_on: '2026-12-06', remind_time: null }
+    expect(await setRepeat(7, input)).toEqual({ id: 7 })
+    expect(fetch).toHaveBeenLastCalledWith('/api/todos/7/repeat', expect.objectContaining({ method: 'PUT', body: JSON.stringify(input) }))
+    const fetch2 = answer(200, '{"todo":{"id":7}}')
+    vi.stubGlobal('fetch', fetch2)
+    expect(await repeatAction(7, 'next_copy')).toEqual({ id: 7 })
+    expect(fetch2).toHaveBeenLastCalledWith('/api/todos/7/repeat/actions', expect.objectContaining({ method: 'POST', body: '{"type":"next_copy"}' }))
   })
 
   it('gives up after 15 s, so a hung request cannot hold the refetches', async () => {

@@ -367,3 +367,63 @@ func TestUnknownAreaIs404(t *testing.T) {
 	e.call(t, "POST", "/api/projects/999/actions", `{"type":"complete"}`, 404)
 	e.call(t, "POST", "/api/projects", `{"name":"x","area_id":999}`, 400)
 }
+
+func TestPutRepeatRoute(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"bins","target":{"kind":"inbox"}}`)
+	id := strconv.FormatInt(td.ID, 10)
+	out := e.call(t, "PUT", "/api/todos/"+id+"/repeat",
+		`{"rule":{"unit":"week","every":1,"weekdays":[0]},"next_on":"2026-12-01","remind_time":"07:00"}`, 200)
+	got := unmarshal[todos.Todo](t, out["todo"])
+	if got.Repeat == nil || got.Repeat.NextOn != "2026-12-06" || got.Repeat.RemindTime == nil || *got.Repeat.RemindTime != "07:00" {
+		t.Errorf("todo = %s", out["todo"])
+	}
+	if !strings.Contains(string(out["todo"]), `"next_dates":["2026-12-06","2026-12-13","2026-12-20"]`) {
+		t.Errorf("next_dates missing: %s", out["todo"])
+	}
+	out = e.call(t, "POST", "/api/todos/"+id+"/repeat/actions", `{"type":"pause"}`, 200)
+	if got := unmarshal[todos.Todo](t, out["todo"]); got.Repeat == nil || !got.Repeat.Paused {
+		t.Errorf("after pause: %s", out["todo"])
+	}
+	e.call(t, "PUT", "/api/todos/9999/repeat", `{"rule":{"unit":"day","every":1},"next_on":"2026-12-01"}`, 404)
+	e.call(t, "POST", "/api/todos/9999/repeat/actions", `{"type":"pause"}`, 404)
+}
+
+func TestPutRepeatInvalidIs400(t *testing.T) {
+	e := newAPI(t)
+	id := strconv.FormatInt(e.create(t, `{"title":"x"}`).ID, 10)
+	for _, body := range []string{
+		`{"rule":{"unit":"week","every":1},"next_on":"2026-12-01"}`,
+		`{"rule":{"unit":"day","every":0},"next_on":"2026-12-01"}`,
+		`{"rule":{"unit":"day","every":1},"next_on":"1 Dec"}`,
+		`{"rule":{"unit":"day","every":1,"hour":3},"next_on":"2026-12-01"}`,
+	} {
+		e.call(t, "PUT", "/api/todos/"+id+"/repeat", body, 400)
+	}
+	var n int
+	if err := e.admin.QueryRow(context.Background(), `select count(*) from recurrences`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d recurrences (%v), want none", n, err)
+	}
+}
+
+func TestRepeatActionUnknownIs400(t *testing.T) {
+	e := newAPI(t)
+	id := strconv.FormatInt(e.create(t, `{"title":"x"}`).ID, 10)
+	e.call(t, "PUT", "/api/todos/"+id+"/repeat", `{"rule":{"unit":"day","every":1},"next_on":"2026-12-01"}`, 200)
+	e.call(t, "POST", "/api/todos/"+id+"/repeat/actions", `{"type":"skip"}`, 400)
+}
+
+func TestGetTemplate(t *testing.T) {
+	e := newAPI(t)
+	id := strconv.FormatInt(e.create(t, `{"title":"rent"}`).ID, 10)
+	e.call(t, "PUT", "/api/todos/"+id+"/repeat", `{"rule":{"unit":"month","every":1,"month_day":1},"next_on":"2026-12-01"}`, 200)
+	out := e.call(t, "GET", "/api/todos/"+id, "", 200)
+	got := unmarshal[todos.Todo](t, out["todo"])
+	if got.Repeat == nil || got.Repeat.Unit != "month" || got.Repeat.MonthDay == nil || *got.Repeat.MonthDay != 1 {
+		t.Errorf("todo = %s", out["todo"])
+	}
+	upcoming := unmarshal[[]todos.Todo](t, e.call(t, "GET", "/api/lists/upcoming", "", 200)["todos"])
+	if len(upcoming) != 1 || upcoming[0].Repeat == nil || *upcoming[0].StartOn != "2026-12-01" {
+		t.Errorf("upcoming = %+v", upcoming)
+	}
+}
