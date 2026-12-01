@@ -5,6 +5,7 @@ import { useLocation } from 'react-router'
 import { deadlineText, listOf, todayIST } from '../dates'
 import { placeOf } from '../place'
 import { PlaceIcon } from './PlaceIcon'
+import { QuadrantMark } from '../quadrants'
 import { sidebarQuery } from '../queries'
 import { useScreenSelection } from '../selection'
 import type { Todo } from '../types'
@@ -24,7 +25,19 @@ import { TodoCheckbox } from './TodoCheckbox'
 // and its circle shows on the right. A repeat template (Upcoming's
 // projection) has a blue ↻ before its title and is not selectable; a copy
 // has a grey ↻ after it.
-export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePlace?: boolean; badge?: string; onOpen(): void }) {
+export function TodoRow({
+  todo,
+  hidePlace,
+  hideQuadrant,
+  badge,
+  onOpen,
+}: {
+  todo: Todo
+  hidePlace?: boolean
+  hideQuadrant?: boolean // a quadrant list's header names it
+  badge?: string
+  onOpen(): void
+}) {
   const act = useAct()
   const sel = useScreenSelection()
   const selecting = !!sel?.on
@@ -71,6 +84,7 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
                 <span className="sr-only">Today: </span>
               </span>
             )}
+            {!hideQuadrant && <QuadrantMark todo={todo} />}
             <span className={`truncate ${closed ? 'line-through' : ''}`}>{todo.title}</span>
             <span className="flex shrink-0 items-center gap-1 text-grey2">
               {todo.repeat_of != null && (
@@ -141,11 +155,13 @@ export function TodoRow({ todo, hidePlace, badge, onOpen }: { todo: Todo; hidePl
 export function TodoList({
   todos,
   hidePlace,
+  hideQuadrant,
   badge,
   reorder,
 }: {
   todos: Todo[]
   hidePlace?: boolean
+  hideQuadrant?: boolean
   badge?: (t: Todo) => string | null
   reorder?: { kind: 'todos' | 'today'; key: QueryKey }
 }) {
@@ -175,7 +191,7 @@ export function TodoList({
           }}
         />
       ) : (
-        <TodoRow todo={t} hidePlace={hidePlace} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
+        <TodoRow todo={t} hidePlace={hidePlace} hideQuadrant={hideQuadrant} badge={badge?.(t) ?? undefined} onOpen={() => keep?.setOpen(t.id)} />
       )}
     </li>
   )

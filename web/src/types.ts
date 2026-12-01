@@ -19,7 +19,12 @@ export type Todo = {
   repeat?: Repeat | null // templates only
   checklist_total: number
   created_at: string
+  urgent?: boolean | null // null: not set, never "not urgent"
+  important?: boolean | null
+  quadrant?: Quadrant | null // generated from both flags; null: unsorted
 }
+
+export type Quadrant = 'do_first' | 'schedule' | 'delegate' | 'delete'
 
 // Weekdays: 0 = Sunday … 6. month_day -1 = the last day; nth -1 = the last weekday.
 export type RepeatRule = {
@@ -48,6 +53,7 @@ export type Action =
   | { type: 'remind'; time?: string | null }
   | { type: 'deadline'; date?: string | null }
   | { type: 'move'; to: 'inbox' | 'none' | 'area' | 'project'; id?: number }
+  | { type: 'flags'; urgent?: boolean | null; important?: boolean | null } // an absent key keeps that flag
   | { type: 'complete' | 'cancel' | 'reopen' | 'trash' | 'restore' }
 
 export type Target = {

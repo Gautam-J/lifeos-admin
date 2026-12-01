@@ -1,3 +1,4 @@
+import { quadrantOf } from './quadrants'
 import type { Action, Todo } from './types'
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000 // Asia/Kolkata has no daylight saving
@@ -74,6 +75,12 @@ function apply(t: Todo, a: Action, now: Date): Todo {
     }
     case 'reopen':
       return { ...t, status: 'open', done_at: null }
+    case 'flags': {
+      if (!('urgent' in a) && !('important' in a)) throw new Error('flags needs urgent or important')
+      const r = { ...t, ...('urgent' in a && { urgent: a.urgent ?? null }), ...('important' in a && { important: a.important ?? null }) }
+      const quadrant = quadrantOf(r.urgent, r.important)
+      return { ...r, quadrant, list: quadrant && r.list === 'inbox' ? 'anytime' : r.list } // a sorted to-do leaves the Inbox
+    }
     case 'trash':
       return { ...t, trashed: true }
     case 'restore':
