@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { FlagControl } from '../components/FlagsSheet'
 import { Screen } from '../components/Screen'
@@ -27,7 +27,11 @@ export default function Sort() {
   const [sorted, setSorted] = useState(0)
   const [last, setLast] = useState<{ todo: Todo; q: Quadrant } | null>(null)
   const queue = rows?.filter(unsorted) ?? []
-  const current = queue.find((t) => !skipped.has(t.id))
+  // The to-do whose card is open stays until the card closes, though an edit
+  // there (flags, When, Someday) took it out of the queue.
+  const held = useRef<Todo | undefined>(undefined)
+  const current = (keep.open != null && keep.open === held.current?.id ? (rows?.find((t) => t.id === keep.open) ?? held.current) : undefined) ?? queue.find((t) => !skipped.has(t.id))
+  held.current = current
   const { id: draftId, ...drafted } = draft
   const mine: Flags = current && draftId === current.id ? drafted : {}
   const value = { urgent: mine.urgent ?? current?.urgent ?? null, important: mine.important ?? current?.important ?? null }
