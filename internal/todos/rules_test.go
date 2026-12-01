@@ -96,7 +96,8 @@ func TestNewTargets(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got.Title != "Buy milk" || got.Notes != "n" || got.Status != "open" || got.List != tc.list ||
-				!reflect.DeepEqual(got.StartOn, tc.start) || !reflect.DeepEqual(got.AreaID, tc.area) || !reflect.DeepEqual(got.ProjectID, tc.proj) {
+				!reflect.DeepEqual(got.StartOn, tc.start) || !reflect.DeepEqual(got.AreaID, tc.area) || !reflect.DeepEqual(got.ProjectID, tc.proj) ||
+				!reflect.DeepEqual(got.SeenOn, tc.start) { // a to-do made in Today is seen; elsewhere it has no day
 				t.Fatalf("got %+v", got)
 			}
 		})

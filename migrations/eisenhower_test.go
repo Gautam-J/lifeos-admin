@@ -106,3 +106,12 @@ func TestEisenhowerFunctionRights(t *testing.T) {
 		}
 	}
 }
+
+func TestSeenOnColumn(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	mustExec(t, admin, `insert into todos (title, seen_on) values ('x', '2026-12-01')`)
+	var got string
+	if err := admin.QueryRow(context.Background(), `select seen_on::text from todos`).Scan(&got); err != nil || got != "2026-12-01" {
+		t.Fatalf("seen_on %q, %v", got, err)
+	}
+}

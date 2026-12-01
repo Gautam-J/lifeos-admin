@@ -103,6 +103,7 @@ type todoRow struct {
 	Urgent         *bool      `db:"urgent"`
 	Important      *bool      `db:"important"`
 	Quadrant       *string    `db:"quadrant"`
+	SeenOn         *string    `db:"seen_on"`
 }
 
 // Explicit columns, never "*": the generated search column stays in the database.
@@ -110,7 +111,7 @@ type todoRow struct {
 func todoSelect(from string) string {
 	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
 		t.start_on::text as start_on, t.due_on::text as due_on, t.due_handled::text as due_handled, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order, t.repeat_of,
-		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at, t.urgent, t.important, t.quadrant
+		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at, t.urgent, t.important, t.quadrant, t.seen_on::text as seen_on
 		from ` + from + ` t `
 }
 
@@ -332,7 +333,7 @@ func (s *Service) Create(ctx context.Context, title, notes string, target Target
 		return Todo{}, err
 	}
 	id, err := s.q.InsertTodo(ctx, store.InsertTodoParams{
-		Title: t.Title, Notes: &t.Notes, List: t.List, AreaID: t.AreaID, ProjectID: t.ProjectID, StartOn: t.StartOn,
+		Title: t.Title, Notes: &t.Notes, List: t.List, AreaID: t.AreaID, ProjectID: t.ProjectID, StartOn: t.StartOn, SeenOn: t.SeenOn,
 	})
 	if err != nil {
 		return Todo{}, mapErr(err)
@@ -389,7 +390,7 @@ func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now ti
 		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
 		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn, DueHandled: t2.DueHandled,
 		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed, TodayOrder: t2.TodayOrder,
-		Urgent: t2.Urgent, Important: t2.Important,
+		Urgent: t2.Urgent, Important: t2.Important, SeenOn: t2.SeenOn,
 	})
 	if err != nil {
 		return Todo{}, mapErr(err)

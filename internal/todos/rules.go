@@ -48,7 +48,7 @@ func dateArg(d *string) (string, error) {
 
 // Apply returns t after action a. It reads no clock: now is the only time input.
 func Apply(t Todo, a Action, now time.Time) (Todo, error) {
-	start := t.StartOn
+	start, due := t.StartOn, t.DueOn
 	switch a.Type {
 	case "title":
 		if a.Value == nil {
@@ -176,6 +176,9 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		if t.Quadrant != nil && t.List == "inbox" { // a sorted to-do leaves the Inbox
 			t.List = "anytime"
 		}
+	case "seen":
+		d := Today(now)
+		t.SeenOn = &d
 	case "trash":
 		t.Trashed = true
 	case "restore":
@@ -185,6 +188,10 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 	}
 	if (start == nil) != (t.StartOn == nil) || (start != nil && *start != *t.StartOn) {
 		t.TodayOrder = nil // a new day gives it a new place in Today
+	}
+	if !sameDate(start, t.StartOn) || !sameDate(due, t.DueOn) { // the person picked the day, so saw it
+		d := Today(now)
+		t.SeenOn = &d
 	}
 	return t, nil
 }
@@ -201,7 +208,7 @@ func New(title, notes string, target Target, now time.Time) (Todo, error) {
 		t.List = "inbox"
 	case "today":
 		d := Today(now)
-		t.StartOn = &d
+		t.StartOn, t.SeenOn = &d, &d
 	case "anytime":
 	case "someday":
 		t.List = "someday"
@@ -219,4 +226,8 @@ func New(title, notes string, target Target, now time.Time) (Todo, error) {
 		return Todo{}, invalid("target %q", target.Kind)
 	}
 	return t, nil
+}
+
+func sameDate(a, b *string) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }

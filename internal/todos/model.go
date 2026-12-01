@@ -32,6 +32,7 @@ type Todo struct {
 	Urgent         *bool      `json:"urgent"`    // null: not set, never "not urgent" (migration 00011)
 	Important      *bool      `json:"important"` // null: not set
 	Quadrant       *string    `json:"quadrant"`  // generated from both flags; null: unsorted
+	SeenOn         *string    `json:"seen_on"`   // the day the person last saw it; new in Today while before its day (migration 00014)
 }
 
 // Action is one tap. Which fields are used depends on Type.
