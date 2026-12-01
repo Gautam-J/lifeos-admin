@@ -52,8 +52,9 @@ Migration 00015 adds, in schema `lifeos_admin`:
    refuses a repeat template except title, notes, move and flags (the rule now in `Service.Act`), applies one action or
    an array of actions in order, updates the row, returns the stored row.
 4. **`todo_new(title text, notes text default '', target jsonb default '{"kind":"inbox"}', actions jsonb default '[]',
-   at timestamptz default now()) returns setof public.todos`** — inserts `new_todo(...)`, then applies `actions` in
-   order, in one statement for Claude ("call him tomorrow 6pm, by Friday, in Health" = one call).
+   at timestamptz default now(), source text default 'lifeos-admin') returns setof public.todos`** — inserts `new_todo(...)`
+   with `source`, then applies `actions` in order, in one statement for Claude ("call him tomorrow 6pm, by Friday, in
+   Health" = one call). The app passes no `source` (default `'lifeos-admin'`, the value its rows have now); Claude passes `'agent'`, as the skill does today. The column default `'shortcut'` stays for the iOS Shortcut.
 
 Go:
 
@@ -72,7 +73,10 @@ checks it with `select current_user` through the MCP before writing the grant).
 
 Skill: the to-do rows of the SKILL.md table say "call `lifeos_admin.todo_new(...)`" or "`todo_act(...)`" with the
 action JSON, and the rule prose for to-do writes (R3 steps for dates, list, `due_handled`) goes. Reads stay on views.
-Direct `insert` or `update` on `todos` becomes a "never". TAXONOMY lists the 4 functions. The zip is rebuilt.
+Direct `insert` or `update` on `todos` becomes a "never". The skill explains `at`: it is the time the action happens, so "I finished X yesterday" is
+`todo_act(id, '{"type":"complete"}', '<yesterday> 12:00+05:30')` (the event time when he names one), which sets
+`done_at` to that time. `at` also sets "today" for that call, so Claude passes a past `at` only with `complete` or
+`cancel`, never in the same call as `when`, `remind`, `seen` or a deadline change. TAXONOMY lists the 4 functions. The zip is rebuilt.
 
 ## Open question for Gautam
 
