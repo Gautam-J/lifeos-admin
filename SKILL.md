@@ -196,7 +196,8 @@ select id from lifeos_admin.todo_new($t$Send the form$t$, target => '{"kind":"an
   actions => '{"type":"deadline","date":"2026-12-04"}', source => 'agent');
 -- Change an open todo (id from a lookup): any actions, in order.
 select id, title, start_on from lifeos_admin.todo_act(<id>, jsonb_build_array(
-  jsonb_build_object('type', 'title', 'value', $t$Call the landlord about rent$t$), '{"type":"when","kind":"someday"}'));
+  jsonb_build_object('type', 'title', 'value', $t$Call the landlord about rent$t$), '{"type":"when","kind":"someday"}'::jsonb));
+-- Inside jsonb_build_array, cast each JSON literal with ::jsonb, or it becomes a JSON string and the call fails.
 -- Many rows at once: one call per row.
 select r.id from v_today t, lifeos_admin.todo_act(t.id, '{"type":"when","kind":"date","date":"2026-12-02"}') r where t.area_id = 16;
 -- Checklist items of a todo (id from returning):
