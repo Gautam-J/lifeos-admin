@@ -1465,6 +1465,50 @@
     }
   },
   {
+    "name": "title trims NEL, ideographic space and BOM, keeps inner spaces",
+    "now": "2026-11-29T06:00:00Z",
+    "before": {
+      "id": 1,
+      "title": "Buy milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    "action": {
+      "type": "title",
+      "value": "　 Buy  milk ﻿"
+    },
+    "after": {
+      "id": 1,
+      "title": "Buy  milk",
+      "notes": "",
+      "list": "anytime",
+      "status": "open",
+      "area_id": null,
+      "project_id": null,
+      "start_on": null,
+      "due_on": null,
+      "remind_at": null,
+      "done_at": null,
+      "trashed": false,
+      "sort_order": null,
+      "today_order": null,
+      "checklist_total": 0,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  },
+  {
     "name": "blank title is refused",
     "now": "2026-11-29T06:00:00Z",
     "before": {
