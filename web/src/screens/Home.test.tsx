@@ -11,7 +11,7 @@ vi.mock('../api', async (orig) => ({ ...(await orig<typeof import('../api')>()),
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 async function renderHome(today: number, inbox: number) {
-  vi.mocked(getSidebar).mockResolvedValue({ areas: [], projects: [], other_projects: [], today, inbox })
+  vi.mocked(getSidebar).mockResolvedValue({ areas: [], projects: [], other_projects: [], today, inbox, unsorted: 4 })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const el = document.body.appendChild(document.createElement('div'))
   act(() =>
@@ -33,6 +33,7 @@ describe('Home counts', () => {
     const link = await renderHome(3, 5)
     await vi.waitFor(() => expect(link('inbox').textContent).toBe('Inbox5'))
     expect(link('today').textContent).toBe('Today3')
+    expect(link('matrix').textContent).toBe('Matrix4')
   })
 
   it('shows no Inbox number when it is empty', async () => {

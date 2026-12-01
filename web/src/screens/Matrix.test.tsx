@@ -1,0 +1,82 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import { act as postAct, getList, getMatrix } from '../api'
+import type { Todo } from '../types'
+import Matrix from './Matrix'
+import Sort from './Sort'
+
+vi.mock('../api', async (orig) => ({
+  ...(await orig<typeof import('../api')>()),
+  getMatrix: vi.fn(),
+  getList: vi.fn(),
+  getSidebar: vi.fn(() => new Promise(() => {})),
+  act: vi.fn(async (id: number, a: object) => {
+    const t = { ...server.get(id)!, ...a, type: undefined }
+    server.set(id, t)
+    return t
+  }),
+}))
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+const server = new Map<number, Todo>() // the to-dos as the mocked server has them
+
+function mount(node: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const el = document.body.appendChild(document.createElement('div'))
+  act(() =>
+    createRoot(el).render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>{node}</MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  return el
+}
+const day = 86_400_000
+
+it('shows the four tiles in matrix order with counts and age', async () => {
+  vi.mocked(getMatrix).mockResolvedValue({
+    tiles: {
+      do_first: { count: 2, oldest: new Date(Date.now() - 9 * day - 1000).toISOString() },
+      schedule: { count: 0, oldest: null },
+      delegate: { count: 1, oldest: new Date().toISOString() },
+      delete: { count: 0, oldest: null },
+    },
+    unsorted: 7,
+  })
+  const el = mount(<Matrix />)
+  await vi.waitFor(() => expect(el.querySelector('[data-unsorted]')?.textContent).toBe('Unsorted 7'))
+  const tiles = [...el.querySelectorAll('[data-tile]')].map((t) => t.textContent)
+  expect(tiles).toEqual(['Do First2oldest 9 d', 'Schedule0', 'Delegate1oldest 0 d', 'Delete0'])
+  expect(el.querySelector('a[href="/matrix/sort"]')).not.toBeNull()
+})
+
+const todo = (id: number, o: Partial<Todo> = {}) =>
+  ({ id, title: `t${id}`, notes: '', list: 'anytime', status: 'open', trashed: false, checklist_total: 0, created_at: new Date().toISOString(), ...o }) as Todo
+const click = (el: HTMLElement, name: string) => act(() => [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === name)!.click())
+const title = (el: HTMLElement) => el.querySelector('[data-todo]')?.textContent ?? el.querySelector('ul')?.textContent
+
+it('saves when both flags are set, skips, and does not clear a chosen flag', async () => {
+  for (const t of [todo(1, { urgent: true, important: null }), todo(2, { list: 'inbox' }), todo(3)]) server.set(t.id, t)
+  vi.mocked(getList).mockImplementation(async () => [...server.values()].filter((t) => t.urgent == null || t.important == null))
+  const el = mount(<Sort />)
+  await vi.waitFor(() => expect(el.querySelector('[data-counter]')?.textContent).toBe('0 sorted · 3 left'))
+  expect(title(el)).toContain('t1')
+  click(el, 'Urgent') // chosen: nothing happens
+  expect(postAct).not.toHaveBeenCalled()
+  click(el, 'Not important')
+  await vi.waitFor(() => expect(postAct).toHaveBeenCalledWith(1, { type: 'flags', important: false }))
+  expect(el.querySelector('[role=status]')?.textContent).toContain('Moved to Delegate')
+  await vi.waitFor(() => expect(title(el)).toContain('t2'))
+  click(el, 'Skip')
+  expect(title(el)).toContain('t3')
+  click(el, 'Important')
+  expect(postAct).toHaveBeenCalledTimes(1) // one flag set: not yet
+  click(el, 'Urgent')
+  await vi.waitFor(() => expect(postAct).toHaveBeenLastCalledWith(3, { type: 'flags', important: true, urgent: true }))
+  await vi.waitFor(() => expect(el.textContent).toContain('Only skipped to-dos left'))
+  expect(el.querySelector('[data-counter]')?.textContent).toBe('2 sorted · 1 left')
+})

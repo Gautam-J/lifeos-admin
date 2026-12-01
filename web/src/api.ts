@@ -1,13 +1,16 @@
-import type { Action, RepeatActionType, RepeatInput, Target, Todo } from './types'
+import type { Action, Quadrant, RepeatActionType, RepeatInput, Target, Todo } from './types'
 
 // The shapes of internal/web/api.go.
 export type Project = { id: number; name: string; area_id: number | null; status: string; icon: string | null; icon_color: string | null }
 export type Area = { id: number; name: string; icon: string | null; icon_color: string | null; projects: Project[] }
-export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number }
+export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number; unsorted?: number }
+export type Matrix = { tiles: Record<Quadrant, { count: number; oldest: string | null }>; unsorted: number }
 export type ProjectPage = { project: Project; todos: Todo[]; repeating?: number } // repeating: the project page only
 export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
 export type ChecklistItem = { id: number; todo_id: number; title: string; done: boolean; sort_order: number }
 export type ListName = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash' | 'repeating'
+// A list the server has besides the screens of ListName: the Sort queue and the four quadrants.
+export type ListKey = ListName | 'sort' | Quadrant
 
 // status 0: the request did not reach the server.
 export class ApiError extends Error {
@@ -54,7 +57,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 const q = encodeURIComponent
 
 export const getSidebar = () => call<Sidebar>('GET', '/api/sidebar')
-export const getList = async (name: ListName, offset = 0) =>
+export const getMatrix = () => call<Matrix>('GET', '/api/matrix')
+export const getList = async (name: ListKey, offset = 0) =>
   (await call<{ todos: Todo[] }>('GET', `/api/lists/${name}${offset ? `?offset=${offset}` : ''}`)).todos
 export const getArea = (id: number) => call<AreaPage>('GET', `/api/areas/${id}`)
 export const getProject = (id: number) => call<ProjectPage>('GET', `/api/projects/${id}`)

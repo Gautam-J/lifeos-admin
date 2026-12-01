@@ -13,6 +13,10 @@ import AreaScreen from './screens/AreaScreen'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
 import Repeating from './screens/Repeating'
+import Matrix from './screens/Matrix'
+import QuadrantList from './screens/QuadrantList'
+import Sort from './screens/Sort'
+import { isQuadrant } from './quadrants'
 import ProjectScreen from './screens/ProjectScreen'
 import Search from './screens/Search'
 import TodoLink from './screens/TodoLink'
@@ -51,6 +55,11 @@ function ById({ screen: S }: { screen: ComponentType<{ id: number }> }) {
   return <S key={id} id={id} />
 }
 
+function ByQuadrant() {
+  const q = useParams().q
+  return isQuadrant(q) ? <QuadrantList key={q} q={q} /> : <Navigate to="/matrix" replace />
+}
+
 export default function App() {
   useLiveRefresh(useQueryClient())
   const { data: sidebar, dataUpdatedAt } = useQuery(sidebarQuery())
@@ -68,6 +77,9 @@ export default function App() {
           ))}
           <Route path="area/:id" element={<ById screen={AreaScreen} />} />
           <Route path="project/:id" element={<ById screen={ProjectScreen} />} />
+          <Route path="matrix" element={<Matrix />} />
+          <Route path="matrix/sort" element={<Sort />} />
+          <Route path="matrix/:q" element={<ByQuadrant />} />
           <Route path="search" element={<Search />} />
           <Route path="t/:id" element={<ById screen={TodoLink} />} />
           <Route path="*" element={<Navigate to="/" replace />} />

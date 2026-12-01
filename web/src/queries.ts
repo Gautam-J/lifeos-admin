@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
-import { ApiError, getArea, getList, getProject, getSidebar, getTodo, search, type ListName } from './api'
+import { ApiError, getArea, getList, getMatrix, getProject, getSidebar, getTodo, search, type ListKey } from './api'
 import { showToast } from './components/Toast'
 
 let lastRefreshToast = -Infinity
@@ -26,7 +26,8 @@ export const queryClient = new QueryClient({
 })
 
 export const sidebarQuery = () => queryOptions({ queryKey: ['sidebar'], queryFn: getSidebar })
-export const listQuery = (name: ListName) => queryOptions({ queryKey: ['list', name], queryFn: () => getList(name) })
+export const matrixQuery = () => queryOptions({ queryKey: ['matrix'], queryFn: getMatrix })
+export const listQuery = (name: ListKey) => queryOptions({ queryKey: ['list', name], queryFn: () => getList(name) })
 // The Logbook comes in pages of 100. The key holds how many pages are shown,
 // so a refetch reloads them all, and the old pages stay up while more load.
 // The count is a string so the key has the type of listQuery's.

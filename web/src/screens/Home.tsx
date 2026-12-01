@@ -6,6 +6,7 @@ import type { ListName, Project } from '../api'
 import { askBadge, canAskBadge } from '../badge'
 import { AddButton } from '../components/AddButton'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
+import { MatrixIcon } from './Matrix'
 import { NewMenu } from '../components/NewMenu'
 import { PlaceIcon } from '../components/PlaceIcon'
 import { SortableList } from '../components/Sortable'
@@ -67,6 +68,15 @@ export default function Home() {
                 </NavLink>
               </li>
             ))}
+            {group.includes('someday') && (
+              <li>
+                <NavLink to="/matrix" className={`${row} gap-1.5`}>
+                  <MatrixIcon size={24} />
+                  <span className="flex-1 font-semibold">Matrix</span>
+                  {!!data?.unsorted && <span className="text-grey1">{data.unsorted}</span>}
+                </NavLink>
+              </li>
+            )}
           </ul>
         ))}
       </nav>
