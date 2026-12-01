@@ -14,7 +14,7 @@ ARGS ?=
 SQLC_VERSION = 1.31.1
 SQLC = $(shell go env GOPATH)/bin/sqlc
 
-.PHONY: tools generate web web-dist build test migrate run install e2e-server e2e
+.PHONY: tools generate web web-dist build test migrate run install e2e-server e2e skill-zip
 
 # Installs the code generator that is not a Go module of this repo.
 tools:
@@ -73,3 +73,9 @@ e2e: generate web-dist
 	for i in $$(seq 1 120); do [ -s e2e/.token ] && break; kill -0 $$server 2>/dev/null || exit 1; sleep 0.5; done; \
 	[ -s e2e/.token ] || exit 1; \
 	cd e2e && npx playwright test
+
+# The lifeos skill for claude.ai (Settings → Capabilities → upload). ~/.claude/skills/lifeos links to skill/lifeos.
+skill-zip:
+	mkdir -p bin && rm -f bin/lifeos-skill.zip
+	cd skill && zip -qr -X ../bin/lifeos-skill.zip lifeos
+	unzip -l bin/lifeos-skill.zip
