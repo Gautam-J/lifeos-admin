@@ -1,5 +1,6 @@
 import { ArrowRight, CalendarDays, CircleCheck, CircleX, Flag, Grid2x2, ListChecks, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { applyAction } from '../actions'
 import { useScreenSelection } from '../selection'
 import type { Action, Todo } from '../types'
 import { useActMany, useScreenKeep } from '../useAct'
@@ -22,7 +23,8 @@ export function BulkBar() {
   const keep = useScreenKeep()
   const actMany = useActMany()
   // The rows a sheet acts on, taken when it opens: a When can take them off the list.
-  const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline' | 'flags'; todos: Todo[] } | null>(null)
+  // draft: what the When sheet shows after a pick that keeps it open (a day, a reminder).
+  const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline' | 'flags'; todos: Todo[]; draft?: Todo } | null>(null)
   const shown = keep?.shown.filter((t) => t.id > 0 && !t.repeat) ?? [] // a repeat template is not selectable
   // A selected row that left the list (a refetch, a live change) leaves the selection.
   // keep.shown is set after the screen renders, so this runs after it.
@@ -50,6 +52,10 @@ export function BulkBar() {
   }
   const pick = (a: Action) => {
     run(sheet?.todos ?? [], a)
+    if (sheet?.kind === 'when' && sheet.todos.length > 0) {
+      const blank = { ...sheet.todos[0], list: 'anytime' as const, start_on: null, due_on: null, due_handled: null, remind_at: null }
+      setSheet({ ...sheet, draft: applyAction(sheet.draft ?? blank, a, new Date()) })
+    }
     if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) close()
   }
   const open = (kind: 'when' | 'move' | 'deadline' | 'flags') => !tooMany(chosen) && setSheet({ kind, todos: chosen })
@@ -83,7 +89,7 @@ export function BulkBar() {
           />
         </div>
       )}
-      <WhenSheet open={sheet?.kind === 'when'} onClose={close} onPick={pick} />
+      <WhenSheet todo={sheet?.draft} open={sheet?.kind === 'when'} onClose={close} onPick={pick} />
       <MoveSheet open={sheet?.kind === 'move'} onClose={() => setSheet(null)} onPick={pick} />
       <DeadlineSheet open={sheet?.kind === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
       <FlagsSheet open={sheet?.kind === 'flags'} onClose={() => setSheet(null)} onPick={pick} />

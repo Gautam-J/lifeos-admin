@@ -68,6 +68,25 @@ test('When adds a reminder to every selected row', async ({ page, request }) => 
   for (const t of [a, b]) await expect(row(page, t)).toContainText('reminder')
 })
 
+test('When to a day shows the day at once and the rows leave Today before the server answers', async ({ page, request }) => {
+  const [a, b] = [unique('bulk day'), unique('bulk day')]
+  for (const title of [a, b]) await insert(request, { title, list: 'anytime', start_days: 0 })
+  await page.goto('/today')
+  await select(page, a, b)
+  await page.route('**/api/todos/bulk', async (route) => {
+    await new Promise((r) => setTimeout(r, 5000)) // a slow phone network
+    await route.continue()
+  })
+  await bar(page).getByRole('button', { name: 'When' }).click()
+  const when = page.getByRole('dialog', { name: 'When?' })
+  const d = istDay(3)
+  const day = when.getByRole('button', { name: `${d.weekday} ${d.num} ${d.month}`, exact: true })
+  await day.click()
+  await expect(when).toBeVisible() // a day keeps the sheet open for a reminder
+  await expect(day).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 })
+  for (const t of [a, b]) await expect(row(page, t)).toHaveCount(0, { timeout: 1000 })
+})
+
 test('Delete moves the selection to the Trash, and Undo brings it back', async ({ page, request }) => {
   const title = unique('bulk delete')
   await insert(request, { title })

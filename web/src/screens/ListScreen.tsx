@@ -7,6 +7,7 @@ import { BulkBar } from '../components/BulkBar'
 import { NewBar } from '../components/NewBar'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
+import { listOf, todayIST } from '../dates'
 import { groupByPlace } from '../place'
 import { listQuery, logbookQuery, sidebarQuery } from '../queries'
 import { useSelection } from '../selection'
@@ -27,7 +28,10 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     setPages(pages - 1)
     setFailed(true)
   }
-  const [rows, keep] = useKeep(data, name === 'trash')
+  // A to-do whose new When takes it out of Today leaves at once, not when the
+  // server answers (a bulk When has no open card to hold it); kept rows stay.
+  const today = todayIST(new Date())
+  const [rows, keep] = useKeep(name === 'today' ? data?.filter((t) => listOf(t, today) === 'today') : data, name === 'trash')
   const sel = useSelection()
   const selectable = name !== 'logbook' && name !== 'trash'
   const { data: sidebar, isPending, errorUpdateCount } = useQuery(sidebarQuery())
