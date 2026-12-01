@@ -48,6 +48,7 @@ function draftTodo(title: string, notes: string, target: Target): Todo {
     area_id: target.kind === 'area' ? target.id! : null,
     project_id: target.kind === 'project' ? target.id! : null,
     start_on: target.kind === 'today' ? today(now) : null,
+    seen_on: target.kind === 'today' ? today(now) : null, // the server marks it seen too: no dot
     due_on: null,
     remind_at: null,
     done_at: null,

@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, createTodo } from '../api'
+import { isNew, todayIST } from '../dates'
 import type { Target, Todo } from '../types'
 import { NewTodoCard } from './NewTodoCard'
 import { showToast } from './Toast'
@@ -67,6 +68,18 @@ describe('NewTodoCard', () => {
     type('Title', 'milk')
     enter()
     await vi.waitFor(() => expect(qc.getQueryData<{ todos: Todo[] }>(['project', n])?.todos.map((t) => t.title)).toEqual(['milk', 'old']))
+  })
+
+  it('a draft added in Today is not new (no dot while the server answers)', async () => {
+    target = { kind: 'today' }
+    qc.setQueryData(['list', 'today'], [])
+    open()
+    pending()
+    type('Title', 'milk')
+    enter()
+    const today = todayIST(new Date())
+    await vi.waitFor(() => expect(qc.getQueryData<Todo[]>(['list', 'today'])).toHaveLength(1))
+    expect(isNew(qc.getQueryData<Todo[]>(['list', 'today'])![0], today)).toBe(false)
   })
 
   it('Enter on a blank title keeps the card', () => {
