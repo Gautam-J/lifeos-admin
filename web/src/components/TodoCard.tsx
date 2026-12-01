@@ -1,10 +1,11 @@
-import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, ListChecks, RotateCw, SquareX, Trash2 } from 'lucide-react'
+import { ArrowRight, Bell, Calendar as CalendarIcon, Flag, Grid2x2, ListChecks, RotateCw, SquareX, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { deadlineText, longDate, timeOfDay, todayIST, whenText } from '../dates'
 import type { Action, Todo } from '../types'
 import { useAct } from '../useAct'
 import { Checklist } from './Checklist'
 import { DeadlineSheet } from './DeadlineSheet'
+import { FlagsSheet } from './FlagsSheet'
 import { ListIcon } from './ListIcon'
 import { MoveSheet } from './MoveSheet'
 import { RepeatLine } from './RepeatLine'
@@ -41,13 +42,15 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
   const today = todayIST(new Date())
   const title = useDraft(todo.title, (v) => v.trim() && act(todo, { type: 'title', value: v }))
   const notes = useDraft(todo.notes, (v) => act(todo, { type: 'notes', value: v }))
-  const [sheet, setSheet] = useState<'when' | 'move' | 'deadline' | 'repeat' | null>(null)
+  const [sheet, setSheet] = useState<'when' | 'move' | 'deadline' | 'repeat' | 'flags' | null>(null)
   const [checklist, setChecklist] = useState<'shown' | 'adding' | null>(todo.checklist_total > 0 ? 'shown' : null)
   const tpl = todo.repeat
   const when = whenText(tpl ? { ...todo, list: 'anytime', start_on: tpl.next_on } : todo, today)
   const time = tpl ? tpl.remind_time : todo.remind_at && timeOfDay(todo.remind_at)
   const deadline = todo.due_on && { date: longDate(todo.due_on, today), ...deadlineText(todo.due_on, today) }
   const late = deadline && deadline.late && todo.status === 'open'
+  // Only a "yes" shows; "not" and not set show nothing (spec: the card).
+  const pills = [todo.urgent === true && 'Urgent', todo.important === true && 'Important'].filter((p): p is string => !!p)
 
   // The focus moves into the card, so the keyboard reaches it (no keyboard pops up on the phone).
   useEffect(() => {
@@ -114,6 +117,15 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
           className="ml-[34px] block w-[calc(100%-34px)] resize-none bg-transparent text-[16px] leading-[21px] outline-none placeholder:text-grey1 [field-sizing:content]"
         />
         {checklist && <Checklist todo={todo} startAdding={checklist === 'adding'} />}
+        {pills.length > 0 && (
+          <div className="mt-3 ml-[34px] flex gap-2">
+            {pills.map((p) => (
+              <button key={p} type="button" aria-label={`${p}, change urgent and important`} onClick={() => setSheet('flags')} className="flex h-11 items-center">
+                <span className="rounded-full bg-bg-visual-green px-3 py-0.5 text-[16px] text-fg1">{p}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-[35px] ml-[34px] flex items-end gap-2">
           <div className="min-w-0 flex-1 text-[16px]">
             {tpl && (
@@ -162,6 +174,11 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
           {!when && !time && (
             <button type="button" aria-label="When" onClick={() => setSheet('when')} className={iconButton}>
               <CalendarIcon size={21} color={ICON} strokeWidth={1.75} />
+            </button>
+          )}
+          {pills.length === 0 && (
+            <button type="button" aria-label="Urgent / Important" onClick={() => setSheet('flags')} className={iconButton}>
+              <Grid2x2 size={20} color={ICON} strokeWidth={1.75} />
             </button>
           )}
           {!checklist && (
@@ -220,6 +237,7 @@ export function TodoCard({ todo, onClose }: { todo: Todo; onClose(): void }) {
       <WhenSheet todo={todo} open={sheet === 'when'} onClose={() => setSheet(null)} onPick={pick} />
       <MoveSheet todo={todo} open={sheet === 'move'} onClose={() => setSheet(null)} onPick={pick} />
       <DeadlineSheet todo={todo} open={sheet === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
+      <FlagsSheet todo={todo} open={sheet === 'flags'} onClose={() => setSheet(null)} onPick={(a) => act(todo, a)} />
       <RepeatSheet
         todo={todo}
         open={sheet === 'repeat'}

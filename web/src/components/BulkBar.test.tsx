@@ -71,3 +71,13 @@ it('refuses more than 500 to-dos with a toast and sends nothing', () => {
   expect(bulk).not.toHaveBeenCalled()
   expect(sel.on).toBe(true) // the selection stays, to be made smaller
 })
+
+it('sets only the flags touched in the sheet on every selected to-do', async () => {
+  render([todo(1), todo(2)], [1, 2])
+  click('More')
+  click('Urgent / Important…')
+  click('Not important')
+  click('Done')
+  expect(sel.on).toBe(false)
+  await vi.waitFor(() => expect(bulk).toHaveBeenCalledWith([1, 2], { type: 'flags', important: false }))
+})

@@ -1,9 +1,10 @@
-import { ArrowRight, CalendarDays, CircleCheck, CircleX, Flag, ListChecks, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarDays, CircleCheck, CircleX, Flag, Grid2x2, ListChecks, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useScreenSelection } from '../selection'
 import type { Action, Todo } from '../types'
 import { useActMany, useScreenKeep } from '../useAct'
 import { DeadlineSheet } from './DeadlineSheet'
+import { FlagsSheet } from './FlagsSheet'
 import { HeaderMenu } from './HeaderMenu'
 import { MoveSheet } from './MoveSheet'
 import { showToast } from './Toast'
@@ -21,7 +22,7 @@ export function BulkBar() {
   const keep = useScreenKeep()
   const actMany = useActMany()
   // The rows a sheet acts on, taken when it opens: a When can take them off the list.
-  const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline'; todos: Todo[] } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'when' | 'move' | 'deadline' | 'flags'; todos: Todo[] } | null>(null)
   const shown = keep?.shown.filter((t) => t.id > 0 && !t.repeat) ?? [] // a repeat template is not selectable
   // A selected row that left the list (a refetch, a live change) leaves the selection.
   // keep.shown is set after the screen renders, so this runs after it.
@@ -51,7 +52,7 @@ export function BulkBar() {
     run(sheet?.todos ?? [], a)
     if (a.type !== 'remind' && !(a.type === 'when' && (a.kind === 'today' || a.kind === 'date'))) close()
   }
-  const open = (kind: 'when' | 'move' | 'deadline') => !tooMany(chosen) && setSheet({ kind, todos: chosen })
+  const open = (kind: 'when' | 'move' | 'deadline' | 'flags') => !tooMany(chosen) && setSheet({ kind, todos: chosen })
   return (
     <>
       {chosen.length > 0 && (
@@ -75,6 +76,7 @@ export function BulkBar() {
             items={[
               { label: 'Mark as Done', icon: <CircleCheck size={20} />, onClick: () => now({ type: 'complete' }) },
               { label: 'Deadline…', icon: <Flag size={20} />, onClick: () => open('deadline') },
+              { label: 'Urgent / Important…', icon: <Grid2x2 size={20} />, onClick: () => open('flags') },
               { label: 'Mark as Canceled', icon: <CircleX size={20} />, onClick: () => now({ type: 'cancel' }) },
               { label: 'Select All', icon: <ListChecks size={20} />, onClick: () => sel.all(shown.map((t) => t.id)) },
             ]}
@@ -84,6 +86,7 @@ export function BulkBar() {
       <WhenSheet open={sheet?.kind === 'when'} onClose={close} onPick={pick} />
       <MoveSheet open={sheet?.kind === 'move'} onClose={() => setSheet(null)} onPick={pick} />
       <DeadlineSheet open={sheet?.kind === 'deadline'} onClose={() => setSheet(null)} onPick={pick} />
+      <FlagsSheet open={sheet?.kind === 'flags'} onClose={() => setSheet(null)} onPick={pick} />
     </>
   )
 }
