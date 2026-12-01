@@ -86,7 +86,6 @@ adds for tomorrow gets the yellow dot tomorrow (the new-to-dos spec says so). Wi
 
 ## Builder's calls
 
-- PL/pgSQL, `immutable` not claimed (it raises); `apply` and `new_todo` are `stable`-free plain functions.
 - `todo_act` with an empty array is an error, like `flags` with no keys.
 - Errors from `todo_act` on a missing id: SQLSTATE `P0002` (no_data_found) → Go `ErrNotFound`.
 - Down migration drops the 4 functions; the old Go binary (backed up at deploy) still works with the schema.
