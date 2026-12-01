@@ -1,6 +1,6 @@
 # To-do writes as SQL functions — design
 
-Asked by Gautam, 1 Dec 2026: "spec option 1". Status: **draft, waiting for Gautam's approval.**
+Asked by Gautam, 1 Dec 2026: "spec option 1". Status: **approved by Gautam, 1 Dec 2026 ("approved, keep the dot").**
 
 ## Intent
 
@@ -78,15 +78,11 @@ Direct `insert` or `update` on `todos` becomes a "never". The skill explains `at
 `done_at` to that time. `at` also sets "today" for that call, so Claude passes a past `at` only with `complete` or
 `cancel`, never in the same call as `when`, `remind`, `seen` or a deadline change. TAXONOMY lists the 4 functions. The zip is rebuilt.
 
-## Open question for Gautam
+## Decided: `seen_on` for to-dos that Claude makes (Gautam: keep the dot)
 
-**`seen_on` for to-dos that Claude makes.** Today the skill inserts rows with `seen_on` null, so a to-do that Claude
-adds for tomorrow gets the yellow dot tomorrow (the new-to-dos spec says so). With `todo_new` plus a `when` action, the
-"changed When marks it seen" rule would set `seen_on` = today, so **no dot** tomorrow.
-
-- **Keep the dot (my pick):** `todo_new` puts `seen_on` back to what `new_todo` gave (today only for target today)
-  after its actions. Claude's to-dos keep the dot on their day, as now. The app's "+" is unchanged.
-- No dot: treat Claude's to-dos like ones you schedule yourself in the app.
+`todo_new` puts `seen_on` back to what `new_todo` gave (today only for target today) after its actions. A to-do that
+Claude adds for tomorrow gets the yellow dot tomorrow, as now. The app's "+" is unchanged. Later `todo_act` calls follow
+the normal rule (a changed When or deadline marks it seen).
 
 ## Builder's calls
 
