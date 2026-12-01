@@ -153,10 +153,22 @@ release 3b). No hex literals outside `styles.css` (the palette test).
 
 ## To-do card
 
-- A new "Urgent / Important" row on the to-do card, beside When, Deadline and Reminder. It
-  shows the quadrant icon and name when sorted, "Urgent · importance not set" (or the
-  other way round) when half-sorted, and "Not sorted" when neither is set.
-- A tap opens a sheet with the flag control and a Done button.
+Gautam's reference: Things-style pills, screenshots in `.reference/eisenhower/` (git-ignored).
+
+- A pill row on the card, below the notes and above the When row:
+  - "Urgent" pill when `urgent` is true.
+  - "Important" pill when `important` is true.
+  - Order: Urgent, then Important.
+- A false flag or a flag that is not set shows **nothing**. There is no "Not urgent",
+  "not set" or "Not sorted" text on the card. A Delete to-do (both false) shows no pills;
+  its row marker still shows Delete.
+- Pill look: rounded pill, green tint background with light text, like the screenshots,
+  from Gruvbox tokens (no hex outside `styles.css`). A new `--color-bg-visual-green`
+  token is fine.
+- A tap on a pill opens the flags sheet (the flag control and a Done button).
+- When no pill shows, the card's bottom icon row (beside checklist and deadline) has a
+  flags button (`Grid2x2` icon, label "Urgent / Important" for screen readers) that opens
+  the same sheet. When a pill shows, this button is hidden; the pills open the sheet.
 
 ## Matrix screen (Gautam's pick: option 1, count tiles)
 
