@@ -14,16 +14,17 @@ type Matrix struct {
 	Unsorted int             `json:"unsorted"` // the Sort list's length
 }
 
-// Matrix counts each quadrant's open to-dos (any list, as list_quadrant).
+// Matrix counts each quadrant's list (list_quadrant).
 func (s *Service) Matrix(ctx context.Context) (Matrix, error) {
 	m := Matrix{Tiles: map[string]Tile{}}
 	for _, q := range quadrants {
 		m.Tiles[q] = Tile{}
 	}
-	rows, err := s.pool.Query(ctx, `select quadrant, count(*)::int,
-		to_char(min(created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-		from public.todos where status = 'open' and not trashed and repeat_rule is null and quadrant is not null
-		group by quadrant`)
+	// Through list_quadrant, so a tile counts exactly what its list shows.
+	rows, err := s.pool.Query(ctx, `select q, count(*)::int,
+		to_char(min(t.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+		from unnest($1::text[]) q cross join lateral lifeos_admin.list_quadrant(q) t
+		group by q`, quadrants)
 	if err != nil {
 		return m, err
 	}

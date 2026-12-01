@@ -62,3 +62,30 @@ func TestListSortAndQuadrant(t *testing.T) {
 		t.Errorf("list_quadrant(schedule): got %s, want %s", got, want)
 	}
 }
+
+// A to-do with a When date is decided already: not in Sort, not under Schedule.
+func TestScheduledLeavesSortAndSchedule(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	mustExec(t, admin, `insert into todos (title, list, start_on, urgent, important) values
+		('when unsorted', 'anytime', '2026-12-05', null, null),
+		('when schedule', 'anytime', '2026-12-05', false, true),
+		('when do first', 'anytime', '2026-12-01', true, true),
+		('free schedule', 'anytime', null, false, true)`)
+	get := func(fn string) string {
+		var got string
+		if err := admin.QueryRow(ctx, `select coalesce(string_agg(title, ', ' order by title), '') from `+fn).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := get("lifeos_admin.list_sort()"); got != "" {
+		t.Errorf("list_sort = %q, want none", got)
+	}
+	if got := get("lifeos_admin.list_quadrant('schedule')"); got != "free schedule" {
+		t.Errorf("schedule = %q, want free schedule", got)
+	}
+	if got := get("lifeos_admin.list_quadrant('do_first')"); got != "when do first" {
+		t.Errorf("do_first = %q, want when do first", got)
+	}
+}

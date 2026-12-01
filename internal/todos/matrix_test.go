@@ -14,6 +14,8 @@ func TestMatrixListsAndCounts(t *testing.T) {
 	seed(t, pool, `insert into todos (title, list) values ('deferred', 'someday')`)
 	sched := seed(t, pool, `insert into todos (title, list, urgent, important, created_at) values ('later', 'someday', false, true, '2026-10-02T05:00:00Z')`)
 	seed(t, pool, `insert into todos (title, list, urgent, important, status, done_at) values ('done', 'anytime', false, true, 'done', now())`)
+	seed(t, pool, `insert into todos (title, list, start_on, urgent, important) values ('planned', 'anytime', '2026-12-03', false, true)`)
+	seed(t, pool, `insert into todos (title, list, start_on) values ('planned unsorted', 'anytime', '2026-12-03')`)
 	if got, err := s.List(ctx, "sort", 0); err != nil || !slices.Equal(ids(got), []int64{half, unsorted}) {
 		t.Errorf("sort = %v, %v; want %v", ids(got), err, []int64{half, unsorted})
 	}
