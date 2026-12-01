@@ -59,26 +59,29 @@ const todo = (id: number, o: Partial<Todo> = {}) =>
 const click = (el: HTMLElement, name: string) => act(() => [...el.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === name)!.click())
 const title = (el: HTMLElement) => el.querySelector('[data-todo]')?.textContent ?? el.querySelector('ul')?.textContent
 
-it('saves when both flags are set, skips, and does not clear a chosen flag', async () => {
-  for (const t of [todo(1, { urgent: true, important: null }), todo(2, { list: 'inbox' }), todo(3)]) server.set(t.id, t)
+it('saves each tap at once, stays on the to-do, and moves on only with Next', async () => {
+  server.clear()
+  for (const t of [todo(1, { urgent: true, important: null }), todo(2, { list: 'inbox' }), todo(3), todo(4, { start_on: '2026-12-01' })]) server.set(t.id, t)
   vi.mocked(getList).mockImplementation(async () => [...server.values()].filter((t) => t.urgent == null || t.important == null))
   const el = mount(<Sort />)
-  await vi.waitFor(() => expect(el.querySelector('[data-counter]')?.textContent).toBe('0 sorted · 3 left'))
+  await vi.waitFor(() => expect(el.querySelector('[data-counter]')?.textContent).toBe('0 sorted · 3 left')) // t4 has a When date
   expect(title(el)).toContain('t1')
   click(el, 'Urgent') // chosen: nothing happens
   expect(postAct).not.toHaveBeenCalled()
   click(el, 'Not important')
   await vi.waitFor(() => expect(postAct).toHaveBeenCalledWith(1, { type: 'flags', important: false }))
-  expect(el.querySelector('[role=status]')?.textContent).toContain('Moved to Delegate')
-  await vi.waitFor(() => expect(title(el)).toContain('t2'))
-  click(el, 'Skip')
+  await vi.waitFor(() => expect(el.querySelector('[data-result]')?.textContent).toContain('Delegate'))
+  await new Promise((r) => setTimeout(r, 50))
+  expect(title(el)).toContain('t1') // no auto-advance
+  expect(el.querySelector('[data-counter]')?.textContent).toBe('1 sorted · 2 left')
+  click(el, 'Next')
+  expect(title(el)).toContain('t2')
+  click(el, 'Important') // saved at once, half-sorted
+  await vi.waitFor(() => expect(postAct).toHaveBeenLastCalledWith(2, { type: 'flags', important: true }))
+  click(el, 'Next')
   expect(title(el)).toContain('t3')
-  click(el, 'Important')
-  expect(postAct).toHaveBeenCalledTimes(1) // one flag set: not yet
-  click(el, 'Urgent')
-  await vi.waitFor(() => expect(postAct).toHaveBeenLastCalledWith(3, { type: 'flags', important: true, urgent: true }))
-  await vi.waitFor(() => expect(el.textContent).toContain('Only skipped to-dos left'))
-  expect(el.querySelector('[data-counter]')?.textContent).toBe('2 sorted · 1 left')
+  click(el, 'Next')
+  expect(el.textContent).toContain('Only passed to-dos left')
 })
 
 it('keeps the to-do whose card is open until the card closes', async () => {

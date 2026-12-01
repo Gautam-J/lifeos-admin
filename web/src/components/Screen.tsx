@@ -18,6 +18,7 @@ export function Screen({
   target = { kind: 'inbox' },
   menu,
   selection,
+  noAdd,
   children,
 }: {
   title: ReactNode
@@ -25,6 +26,7 @@ export function Screen({
   target?: Target
   menu?: MenuItem[]
   selection?: Selection
+  noAdd?: boolean // no + button (Sort: its own buttons fill the bottom)
   children?: ReactNode
 }) {
   const location = useLocation()
@@ -58,7 +60,7 @@ export function Screen({
       </h1>
       {adding && <NewTodoCard target={target} onDone={() => setAdding(false)} />}
       <SelectionProvider value={selection ?? null}>{children}</SelectionProvider>
-      {!selection?.on && <AddButton onClick={() => setAdding(true)} />}
+      {!selection?.on && !noAdd && <AddButton onClick={() => setAdding(true)} />}
     </div>
   )
 }
