@@ -46,7 +46,7 @@ describe('Logbook', () => {
     await act(async () => more()!.click())
     await vi.waitFor(() => expect(rows()).toBe(101))
     expect(more()).toBeUndefined()
-  })
+  }, 15_000) // real timers: over 5 s on the Pi under a full run
 })
 
 describe('Anytime', () => {
