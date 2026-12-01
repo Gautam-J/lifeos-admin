@@ -2,7 +2,7 @@ import { useQuery, type QueryKey } from '@tanstack/react-query'
 import { Bell, File, Flag, List, RotateCw } from 'lucide-react'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
-import { deadlineText, listOf, todayIST } from '../dates'
+import { deadlineText, isNew, listOf, todayIST } from '../dates'
 import { placeOf } from '../place'
 import { PlaceIcon } from './PlaceIcon'
 import { QuadrantMark } from '../quadrants'
@@ -50,6 +50,11 @@ export function TodoRow({
   const today = todayIST(new Date())
   const star = listOf(todo, today) === 'today' && path !== '/today'
   const deadline = todo.due_on && deadlineText(todo.due_on, today)
+  const fresh = isNew(todo, today)
+  const open = () => {
+    if (fresh) act(todo, { type: 'seen' }) // opening clears its dot
+    onOpen()
+  }
   return (
     <div
       onClick={selectable ? () => sel.toggle(todo.id) : undefined}
@@ -66,7 +71,7 @@ export function TodoRow({
         type="button"
         data-todo={todo.id}
         aria-pressed={selectable ? selected : undefined}
-        onClick={selecting ? undefined : onOpen} // in selection mode the row's click selects
+        onClick={selecting ? undefined : open} // in selection mode the row's click selects
         className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-[3px] text-left ${closed ? 'text-grey0' : ''}`}
       >
         {badge && <span className="shrink-0 rounded-[6px] bg-bg3 px-1.5 text-[15px] leading-6 text-grey2 tabular-nums">{badge}</span>}
@@ -82,6 +87,11 @@ export function TodoRow({
               <span data-today className="shrink-0">
                 <ListIcon name="today" size={13} />
                 <span className="sr-only">Today: </span>
+              </span>
+            )}
+            {fresh && path === '/today' && (
+              <span data-new className="mx-0.5 size-2 shrink-0 rounded-full bg-yellow">
+                <span className="sr-only">New: </span>
               </span>
             )}
             {!hideQuadrant && <QuadrantMark todo={todo} />}

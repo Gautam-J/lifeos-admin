@@ -4,6 +4,7 @@ import type { ListName } from '../api'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
 import { PlaceHeader } from '../components/PlaceHeader'
 import { BulkBar } from '../components/BulkBar'
+import { NewBar } from '../components/NewBar'
 import { Screen } from '../components/Screen'
 import { TodoList } from '../components/TodoRow'
 import { groupByPlace } from '../place'
@@ -48,6 +49,7 @@ export default function ListScreen({ name }: { name: Exclude<ListName, 'upcoming
     >
       <div className="mt-5">
         <KeepProvider value={keep}>
+          {name === 'today' && data && <NewBar todos={data} />}
           {rows && !waiting && !(grouped && sidebar) && <TodoList todos={rows} reorder={grouped ? undefined : reorder} />}
           {rows &&
             grouped &&

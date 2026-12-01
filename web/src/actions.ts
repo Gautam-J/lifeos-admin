@@ -14,10 +14,12 @@ function dateArg(d: string | null | undefined): string {
 }
 
 // Returns a new to-do; throws on an invalid action. It reads no clock: now is the only time input.
-// A new start_on clears today_order (the Go twin does the same).
+// A new start_on clears today_order; a new start_on or due_on means the
+// person picked the day, so saw it (the Go twin does the same).
 export function applyAction(t: Todo, a: Action, now: Date): Todo {
   const r = apply(t, a, now)
-  return r.start_on === t.start_on ? r : { ...r, today_order: null }
+  const seen = r.start_on === t.start_on && r.due_on === t.due_on ? r : { ...r, seen_on: today(now) }
+  return r.start_on === t.start_on ? seen : { ...seen, today_order: null }
 }
 
 function apply(t: Todo, a: Action, now: Date): Todo {
@@ -81,6 +83,8 @@ function apply(t: Todo, a: Action, now: Date): Todo {
       const quadrant = quadrantOf(r.urgent, r.important)
       return { ...r, quadrant, list: quadrant && r.list === 'inbox' ? 'anytime' : r.list } // a sorted to-do leaves the Inbox
     }
+    case 'seen':
+      return { ...t, seen_on: today(now) }
     case 'trash':
       return { ...t, trashed: true }
     case 'restore':

@@ -111,3 +111,9 @@ export function listOf(t: Todo, today: string): ListName {
 export function dueToday(t: Todo, today: string): boolean {
   return !!t.due_on && t.due_on <= today && t.due_handled !== t.due_on
 }
+
+// New in Today (the yellow dot): its day is today, by When or by a deadline,
+// and the person has not seen it today (spec 2026-12-01 today-new).
+export function isNew(t: Todo, today: string): boolean {
+  return listOf(t, today) === 'today' && (t.start_on === today || (t.due_on === today && dueToday(t, today))) && !(t.seen_on && t.seen_on >= today)
+}

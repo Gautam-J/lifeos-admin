@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Todo } from './types'
-import { addDays, dateBadge, dayHeading, deadlineText, gridDays, listOf, longDate, shortDate, timeOfDay, todayIST, upcomingGroup, whenText } from './dates'
+import { addDays, dateBadge, dayHeading, deadlineText, gridDays, isNew, listOf, longDate, shortDate, timeOfDay, todayIST, upcomingGroup, whenText } from './dates'
 
 describe('dates', () => {
   it('todayIST is the date in Asia/Kolkata', () => {
@@ -109,6 +109,20 @@ describe('dates', () => {
     expect(whenText(t({ due_on: '2026-11-28', start_on: '2026-12-12' }), '2026-11-29')).toBe('Today')
     expect(whenText(t({ due_on: '2026-11-28', due_handled: '2026-11-28', start_on: '2026-12-12' }), '2026-11-29')).toBe('12 Dec')
     expect(whenText(t({ due_on: '2026-11-28', due_handled: '2026-11-28' }), '2026-11-29')).toBeNull()
+  })
+
+  it('isNew marks a to-do whose day is today until it is seen today', () => {
+    const t = (extra: Partial<Todo>) => ({ list: 'anytime', status: 'open', trashed: false, start_on: null, due_on: null, ...extra }) as Todo
+    const d = '2026-12-01'
+    expect(isNew(t({ start_on: d }), d)).toBe(true) // from Upcoming, never seen
+    expect(isNew(t({ start_on: d, seen_on: '2026-11-30' }), d)).toBe(true) // scheduled yesterday for today
+    expect(isNew(t({ start_on: d, seen_on: d }), d)).toBe(false) // OK, opened, or set to Today today
+    expect(isNew(t({ start_on: '2026-11-30' }), d)).toBe(false) // a leftover from yesterday
+    expect(isNew(t({ due_on: d }), d)).toBe(true) // a deadline due today pulls it in
+    expect(isNew(t({ due_on: d, seen_on: d }), d)).toBe(false)
+    expect(isNew(t({ due_on: '2026-11-30' }), d)).toBe(false) // an overdue deadline from yesterday
+    expect(isNew(t({ due_on: d, due_handled: d, start_on: '2026-12-05' }), d)).toBe(false) // not in Today
+    expect(isNew(t({ start_on: d, status: 'done' }), d)).toBe(false)
   })
 
   it('listOf names the list that shows a to-do', () => {

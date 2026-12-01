@@ -22,6 +22,7 @@ export type Todo = {
   urgent?: boolean | null // null: not set, never "not urgent"
   important?: boolean | null
   quadrant?: Quadrant | null // generated from both flags; null: unsorted
+  seen_on?: string | null // the day the person last saw it (migration 00014)
 }
 
 export type Quadrant = 'do_first' | 'schedule' | 'delegate' | 'delete'
@@ -54,6 +55,7 @@ export type Action =
   | { type: 'deadline'; date?: string | null }
   | { type: 'move'; to: 'inbox' | 'none' | 'area' | 'project'; id?: number }
   | { type: 'flags'; urgent?: boolean | null; important?: boolean | null } // an absent key keeps that flag
+  | { type: 'seen' }
   | { type: 'complete' | 'cancel' | 'reopen' | 'trash' | 'restore' }
 
 export type Target = {
