@@ -189,6 +189,15 @@ func TestTodoNew(t *testing.T) {
 	if err != nil || got.Status != "done" || got.DoneAt == nil || !got.DoneAt.Equal(past) {
 		t.Fatalf("past complete: %+v, %v", got, err)
 	}
+	// A null at means now, not a done to-do without done_at.
+	got, err = rowOf(t, pool, `select to_jsonb(r) from lifeos_admin.todo_new('null at', actions => '{"type":"complete"}', at => null) r`)
+	if err != nil || got.DoneAt == nil {
+		t.Fatalf("todo_new null at: %+v, %v", got, err)
+	}
+	got, err = rowOf(t, pool, `select to_jsonb(r) from lifeos_admin.todo_act($1, '{"type":"when","kind":"today"}', null) r`, got.ID)
+	if err != nil || got.StartOn == nil {
+		t.Fatalf("todo_act null at: %+v, %v", got, err)
+	}
 	if _, err := rowOf(t, pool, `select to_jsonb(r) from lifeos_admin.todo_new('x', actions => '{"type":"when","kind":"x"}') r`); sqlCode(err) != "22023" {
 		t.Errorf("bad action: want 22023, got %v", err)
 	}

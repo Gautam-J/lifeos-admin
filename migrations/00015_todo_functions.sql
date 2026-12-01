@@ -249,6 +249,7 @@ declare
   a jsonb;
   list constant jsonb := lifeos_admin.action_list(actions);
 begin
+  at := coalesce(at, now()); -- an explicit null means now, as the default
   select * into t from public.todos where todos.id = todo_act.id for update;
   if not found then
     raise exception using errcode = 'P0002', message = format('to-do %s not found', todo_act.id);
@@ -275,11 +276,14 @@ end $$;
 create function lifeos_admin.todo_new(title text, notes text default '', target jsonb default '{"kind":"inbox"}',
   actions jsonb default '[]', at timestamptz default now(), source text default 'lifeos-admin') returns setof public.todos language plpgsql as $$
 declare
-  t public.todos := lifeos_admin.new_todo(title, notes, target, at);
-  seen constant date := t.seen_on;
+  t public.todos;
+  seen date;
   a jsonb;
   new_id bigint;
 begin
+  at := coalesce(at, now()); -- an explicit null means now, as the default
+  t := lifeos_admin.new_todo(title, notes, target, at);
+  seen := t.seen_on;
   if actions is not null and actions <> '[]'::jsonb then
     for a in select jsonb_array_elements(lifeos_admin.action_list(actions)) loop
       t := lifeos_admin.apply(t, a, at);
