@@ -47,7 +47,7 @@ func (s *Service) ReminderAction(ctx context.Context, id int64, action string, n
 		return false, nil
 	}
 	for _, a := range actions { // when before remind: remind puts the time on start_on
-		if _, err := s.act(ctx, tx, id, a, now, false); err != nil {
+		if _, err := s.act(ctx, tx, id, a, now); err != nil {
 			return false, err
 		}
 	}

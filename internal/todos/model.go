@@ -1,5 +1,5 @@
-// Package todos holds the to-do model and the rules that decide what each
-// action does to a to-do's fields. It does not touch the database.
+// Package todos holds the to-do model and the service. The rules that decide
+// what each action does live in SQL: lifeos_admin.apply (migration 00015).
 package todos
 
 import (
@@ -67,13 +67,27 @@ func (a *Action) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// quadrantOf is the generated quadrant column of migration 00011.
-func quadrantOf(urgent, important *bool) *string {
-	if urgent == nil || important == nil {
-		return nil
+// MarshalJSON keeps a flag key that was sent as null: for flags, null clears
+// and an absent key keeps (todo_act reads the JSON, migration 00015).
+func (a Action) MarshalJSON() ([]byte, error) {
+	type plain Action // without this method
+	b, err := json.Marshal(plain(a))
+	if err != nil || (!a.HasUrgent && !a.HasImportant) {
+		return b, err
 	}
-	q := map[[2]bool]string{{true, true}: "do_first", {false, true}: "schedule", {true, false}: "delegate", {false, false}: "delete"}[[2]bool{*urgent, *important}]
-	return &q
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	for key, v := range map[string]struct {
+		has bool
+		val *bool
+	}{"urgent": {a.HasUrgent, a.Urgent}, "important": {a.HasImportant, a.Important}} {
+		if v.has {
+			m[key], _ = json.Marshal(v.val)
+		}
+	}
+	return json.Marshal(m)
 }
 
 // Target is where a new to-do is created: inbox, today, anytime, someday, area or project.

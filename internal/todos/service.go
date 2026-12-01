@@ -2,6 +2,7 @@ package todos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -168,8 +169,15 @@ func one(ctx context.Context, db querier, sql string, args ...any) (Todo, error)
 // that does not exist) into ErrInvalid, so the caller can answer 400.
 func mapErr(err error) error {
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23503" {
-		return invalid("linked row does not exist")
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23503":
+			return invalid("linked row does not exist")
+		case "22023": // a bad action or target (migration 00015)
+			return invalid("%s", pg.Message)
+		case "P0002": // an unknown id (migration 00015)
+			return ErrNotFound
+		}
 	}
 	return err
 }
@@ -333,13 +341,12 @@ func (s *Service) Get(ctx context.Context, id int64) (Todo, []ChecklistItem, err
 }
 
 func (s *Service) Create(ctx context.Context, title, notes string, target Target) (Todo, error) {
-	t, err := New(title, notes, target, s.now())
+	tg, err := json.Marshal(target)
 	if err != nil {
 		return Todo{}, err
 	}
-	id, err := s.q.InsertTodo(ctx, store.InsertTodoParams{
-		Title: t.Title, Notes: &t.Notes, List: t.List, AreaID: t.AreaID, ProjectID: t.ProjectID, StartOn: t.StartOn, SeenOn: t.SeenOn,
-	})
+	var id int64
+	err = s.pool.QueryRow(ctx, `select id from lifeos_admin.todo_new($1, $2, $3::jsonb, '[]', $4)`, title, notes, string(tg), s.now()).Scan(&id)
 	if err != nil {
 		return Todo{}, mapErr(err)
 	}
@@ -359,11 +366,8 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 	} else if err != nil {
 		return Todo{}, err
 	}
-	// Title, notes and place shape the future copies; the rule has the date (F21).
-	if template && a.Type != "title" && a.Type != "notes" && a.Type != "move" && a.Type != "flags" {
-		return Todo{}, invalid("a repeat template takes only title, notes, move and flags, not %q", a.Type)
-	}
-	stored, err := s.act(ctx, tx, id, a, s.now(), template)
+	// todo_act refuses on a template all but title, notes, move and flags (F21).
+	stored, err := s.act(ctx, tx, id, a, s.now())
 	if err != nil {
 		return Todo{}, err
 	}
@@ -380,27 +384,16 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 	return stored, nil
 }
 
-// act applies a to the to-do id inside tx and returns the stored row. A
-// repeat template counts as not found unless template is true.
-func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now time.Time, template bool) (Todo, error) {
-	t, err := one(ctx, tx, todoSelect("public.todos")+"where t.id = $1 and (t.repeat_rule is null or $2) for update of t", id, template)
+// act applies a to the to-do id inside tx through lifeos_admin.todo_act
+// (migration 00015) and returns the stored row.
+func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now time.Time) (Todo, error) {
+	body, err := json.Marshal(a)
 	if err != nil {
 		return Todo{}, err
 	}
-	t2, err := Apply(t, a, now)
-	if err != nil {
-		return Todo{}, err
-	}
-	err = s.q.WithTx(tx).UpdateTodo(ctx, store.UpdateTodoParams{
-		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
-		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn, DueHandled: t2.DueHandled,
-		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed, TodayOrder: t2.TodayOrder,
-		Urgent: t2.Urgent, Important: t2.Important, SeenOn: t2.SeenOn,
-	})
-	if err != nil {
+	if err := tx.QueryRow(ctx, `select id from lifeos_admin.todo_act($1, $2::jsonb, $3)`, id, string(body), now).Scan(&id); err != nil {
 		return Todo{}, mapErr(err)
 	}
-	// Read the stored row back: triggers may have changed it.
 	return one(ctx, tx, todoSelect("public.todos")+"where t.id = $1", id)
 }
 

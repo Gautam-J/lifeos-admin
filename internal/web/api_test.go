@@ -493,3 +493,24 @@ func TestMatrixAndFlags(t *testing.T) {
 		t.Errorf("tiles = %+v", got)
 	}
 }
+
+// Pins the act errors and the flags null-versus-absent rule through HTTP, so
+// the move of the rules into SQL (migration 00015) cannot change them.
+func TestActErrors(t *testing.T) {
+	e := newAPI(t)
+	td := e.create(t, `{"title":"x","target":{"kind":"inbox"}}`)
+	path := "/api/todos/" + strconv.FormatInt(td.ID, 10) + "/actions"
+	e.call(t, "POST", path, `{"type":"when","kind":"x"}`, 400)
+	e.call(t, "POST", path, `{"type":"move","to":"project","id":999999}`, 400)
+	e.call(t, "POST", "/api/todos/999999/actions", `{"type":"seen"}`, 404)
+	e.call(t, "POST", path, `{"type":"flags","urgent":true,"important":false}`, 200)
+	got := unmarshal[todos.Todo](t, e.call(t, "POST", path, `{"type":"flags","urgent":null}`, 200)["todo"])
+	if got.Urgent != nil || got.Important == nil || *got.Important {
+		t.Errorf("flags urgent null: urgent %v important %v; want nil, false", got.Urgent, got.Important)
+	}
+	tmpl := e.seed(t, `insert into todos (title, repeat_rule) values ('tmpl', '{}')`)
+	tp := "/api/todos/" + strconv.FormatInt(tmpl, 10) + "/actions"
+	e.call(t, "POST", tp, `{"type":"when","kind":"today"}`, 400)
+	e.call(t, "POST", tp, `{"type":"title","value":"t2"}`, 200)
+	e.call(t, "POST", "/api/todos/bulk", `{"ids":[`+strconv.FormatInt(tmpl, 10)+`],"action":{"type":"complete"}}`, 404)
+}
