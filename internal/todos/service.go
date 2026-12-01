@@ -39,11 +39,12 @@ type Area struct {
 }
 
 type Sidebar struct {
-	Areas  []Area    `json:"areas"`
-	Loose  []Project `json:"projects"`       // active projects without an area
-	Others []Project `json:"other_projects"` // done or canceled: their to-dos still name them
-	Today  int       `json:"today"`
-	Inbox  int       `json:"inbox"`
+	Areas    []Area    `json:"areas"`
+	Loose    []Project `json:"projects"`       // active projects without an area
+	Others   []Project `json:"other_projects"` // done or canceled: their to-dos still name them
+	Today    int       `json:"today"`
+	Inbox    int       `json:"inbox"`
+	Unsorted int       `json:"unsorted"` // the Sort list's length (Home's Matrix count)
 }
 
 type ProjectTodos struct {
@@ -195,6 +196,10 @@ func (s *Service) List(ctx context.Context, name string, offset int) ([]Todo, er
 		from, args = "lifeos_admin.list_logbook(100, $1)", []any{offset}
 	case "trash":
 		from = "lifeos_admin.list_trash()"
+	case "sort":
+		from = "lifeos_admin.list_sort()"
+	case "do_first", "schedule", "delegate", "delete":
+		from, args = "lifeos_admin.list_quadrant($1)", []any{name}
 	default:
 		return nil, invalid("list %q", name)
 	}
@@ -239,7 +244,11 @@ func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
 	if err != nil {
 		return Sidebar{}, err
 	}
-	sb.Today, sb.Inbox = int(today), int(inbox)
+	unsorted, err := s.q.CountSort(ctx)
+	if err != nil {
+		return Sidebar{}, err
+	}
+	sb.Today, sb.Inbox, sb.Unsorted = int(today), int(inbox), int(unsorted)
 	return sb, nil
 }
 

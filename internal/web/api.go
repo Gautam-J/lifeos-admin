@@ -24,6 +24,7 @@ type api struct {
 
 func (a *api) routes(r chi.Router) {
 	r.Get("/api/sidebar", a.sidebar)
+	r.Get("/api/matrix", a.matrix)
 	r.Get("/api/lists/{name}", a.list)
 	r.Get("/api/areas/{id}", a.area)
 	r.Get("/api/projects/{id}", a.project)
@@ -121,6 +122,15 @@ func (a *api) sidebar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sb)
+}
+
+func (a *api) matrix(w http.ResponseWriter, r *http.Request) {
+	m, err := a.todos.Matrix(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, m)
 }
 
 func (a *api) list(w http.ResponseWriter, r *http.Request) {

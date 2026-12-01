@@ -478,3 +478,18 @@ func TestGetTemplate(t *testing.T) {
 		t.Errorf("upcoming = %+v", upcoming)
 	}
 }
+
+func TestMatrixAndFlags(t *testing.T) {
+	e := newAPI(t)
+	id := strconv.FormatInt(e.seed(t, `insert into todos (title, list) values ('x', 'inbox')`), 10)
+	e.call(t, "POST", "/api/todos/"+id+"/actions", `{"type":"flags","urgent":"yes"}`, 400)
+	e.call(t, "POST", "/api/todos/"+id+"/actions", `{"type":"flags"}`, 400)
+	out := e.call(t, "POST", "/api/todos/"+id+"/actions", `{"type":"flags","urgent":true,"important":true}`, 200)
+	if td := unmarshal[todos.Todo](t, out["todo"]); td.Quadrant == nil || *td.Quadrant != "do_first" || td.List != "anytime" {
+		t.Errorf("todo = %+v", td)
+	}
+	out = e.call(t, "GET", "/api/matrix", "", 200)
+	if got := unmarshal[map[string]todos.Tile](t, out["tiles"]); len(got) != 4 || got["do_first"].Count != 1 {
+		t.Errorf("tiles = %+v", got)
+	}
+}

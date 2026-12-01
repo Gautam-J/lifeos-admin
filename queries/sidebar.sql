@@ -20,3 +20,6 @@ select count(*)::int from lifeos_admin.list_today(sqlc.arg(today)::text::date);
 
 -- name: CountInbox :one
 select count(*)::int from lifeos_admin.list_inbox();
+
+-- name: CountSort :one
+select count(*)::int from lifeos_admin.list_sort();
