@@ -162,6 +162,20 @@ func Apply(t Todo, a Action, now time.Time) (Todo, error) {
 		t.Status, t.DoneAt = status, &n
 	case "reopen":
 		t.Status, t.DoneAt = "open", nil
+	case "flags":
+		if !a.HasUrgent && !a.HasImportant {
+			return t, invalid("flags needs urgent or important")
+		}
+		if a.HasUrgent {
+			t.Urgent = a.Urgent
+		}
+		if a.HasImportant {
+			t.Important = a.Important
+		}
+		t.Quadrant = quadrantOf(t.Urgent, t.Important)
+		if t.Quadrant != nil && t.List == "inbox" { // a sorted to-do leaves the Inbox
+			t.List = "anytime"
+		}
 	case "trash":
 		t.Trashed = true
 	case "restore":

@@ -130,8 +130,8 @@ func copyOn(ctx context.Context, tx pgx.Tx, r recurrence, d string, skipped int,
 		notified = &now
 	}
 	var id int64
-	err := tx.QueryRow(ctx, `insert into public.todos (title, notes, list, status, area_id, project_id, start_on, remind_at, notified_at, repeat_of, source)
-		select t.title, t.notes, 'anytime', 'open', t.area_id, t.project_id, $2::text::date, $3, $4, t.id, 'lifeos-admin'
+	err := tx.QueryRow(ctx, `insert into public.todos (title, notes, list, status, area_id, project_id, start_on, remind_at, notified_at, repeat_of, source, urgent, important)
+		select t.title, t.notes, 'anytime', 'open', t.area_id, t.project_id, $2::text::date, $3, $4, t.id, 'lifeos-admin', t.urgent, t.important
 		from public.todos t where t.id = $1
 		returning id`, r.TodoID, d, remind, notified).Scan(&id)
 	if err != nil {

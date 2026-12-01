@@ -176,6 +176,9 @@ func TestCopyFields(t *testing.T) {
 	if _, err := s.SetChecklistItem(ctx, item.ID, nil, ptr(true)); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.Act(ctx, td.ID, Action{Type: "flags", Urgent: ptr(true), HasUrgent: true, Important: ptr(false), HasImportant: true}); err != nil {
+		t.Fatal(err)
+	}
 	other, _ := s.Create(ctx, "older", "", Target{Kind: "anytime"})
 	if _, err := s.SetRepeat(ctx, td.ID, RepeatInput{Rule: daily, NextOn: "2026-11-30", RemindTime: ptr("08:30")}); err != nil {
 		t.Fatal(err)
@@ -188,6 +191,9 @@ func TestCopyFields(t *testing.T) {
 	if c.Title != "water plants" || c.Notes != "the balcony too" || c.AreaID == nil || *c.AreaID != area || c.List != "anytime" ||
 		c.Status != "open" || *c.StartOn != "2026-11-30" || c.RepeatOf == nil || *c.RepeatOf != td.ID {
 		t.Errorf("copy = %+v", c)
+	}
+	if c.Quadrant == nil || *c.Quadrant != "delegate" {
+		t.Errorf("copy quadrant = %v, want delegate (the template's flags)", c.Quadrant)
 	}
 	if want := time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC); c.RemindAt == nil || !c.RemindAt.Equal(want) {
 		t.Errorf("remind_at = %v, want %v (08:30 IST)", c.RemindAt, want)

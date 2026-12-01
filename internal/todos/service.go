@@ -99,6 +99,9 @@ type todoRow struct {
 	Repeat         *Repeat    `db:"-"` // filled after the scan (fillRepeats)
 	ChecklistTotal int        `db:"checklist_total"`
 	CreatedAt      time.Time  `db:"created_at"`
+	Urgent         *bool      `db:"urgent"`
+	Important      *bool      `db:"important"`
+	Quadrant       *string    `db:"quadrant"`
 }
 
 // Explicit columns, never "*": the generated search column stays in the database.
@@ -106,7 +109,7 @@ type todoRow struct {
 func todoSelect(from string) string {
 	return `select t.id, t.title, coalesce(t.notes, '') as notes, t.list, t.status, t.area_id, t.project_id,
 		t.start_on::text as start_on, t.due_on::text as due_on, t.due_handled::text as due_handled, t.remind_at, t.done_at, t.trashed, t.sort_order, t.today_order, t.repeat_of,
-		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at
+		(select count(*) from public.checklist_items c where c.todo_id = t.id)::int as checklist_total, t.created_at, t.urgent, t.important, t.quadrant
 		from ` + from + ` t `
 }
 
@@ -342,8 +345,8 @@ func (s *Service) Act(ctx context.Context, id int64, a Action) (Todo, error) {
 		return Todo{}, err
 	}
 	// Title, notes and place shape the future copies; the rule has the date (F21).
-	if template && a.Type != "title" && a.Type != "notes" && a.Type != "move" {
-		return Todo{}, invalid("a repeat template takes only title, notes and move, not %q", a.Type)
+	if template && a.Type != "title" && a.Type != "notes" && a.Type != "move" && a.Type != "flags" {
+		return Todo{}, invalid("a repeat template takes only title, notes, move and flags, not %q", a.Type)
 	}
 	stored, err := s.act(ctx, tx, id, a, s.now(), template)
 	if err != nil {
@@ -377,6 +380,7 @@ func (s *Service) act(ctx context.Context, tx pgx.Tx, id int64, a Action, now ti
 		ID: id, Title: t2.Title, Notes: &t2.Notes, List: t2.List, Status: t2.Status,
 		AreaID: t2.AreaID, ProjectID: t2.ProjectID, StartOn: t2.StartOn, DueOn: t2.DueOn, DueHandled: t2.DueHandled,
 		RemindAt: t2.RemindAt, DoneAt: t2.DoneAt, Trashed: t2.Trashed, TodayOrder: t2.TodayOrder,
+		Urgent: t2.Urgent, Important: t2.Important,
 	})
 	if err != nil {
 		return Todo{}, mapErr(err)

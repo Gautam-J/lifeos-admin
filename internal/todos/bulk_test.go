@@ -174,3 +174,29 @@ func TestBulkMidBatchFailureChangesNothing(t *testing.T) {
 		}
 	}
 }
+
+// Only the flags in the action change; each to-do keeps its other flag.
+func TestBulkFlagsKeepOtherFlag(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	in := three(t, s)
+	for i, u := range []bool{true, false} {
+		if _, err := s.Act(ctx, in[i], Action{Type: "flags", Urgent: ptr(u), HasUrgent: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Bulk(ctx, in, Action{Type: "flags", Important: ptr(true), HasImportant: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]string{in[0]: "do_first/anytime", in[1]: "schedule/anytime", in[2]: "-/inbox"}
+	for _, td := range got {
+		q := "-"
+		if td.Quadrant != nil {
+			q = *td.Quadrant
+		}
+		if q+"/"+td.List != want[td.ID] || td.Important == nil || !*td.Important {
+			t.Errorf("%d: %s/%s important %v, want %s", td.ID, q, td.List, td.Important, want[td.ID])
+		}
+	}
+}

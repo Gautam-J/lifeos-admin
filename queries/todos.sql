@@ -8,5 +8,6 @@ update public.todos set
   title = $2, notes = $3, list = $4, status = $5, area_id = $6, project_id = $7,
   start_on = sqlc.narg(start_on)::text::date, due_on = sqlc.narg(due_on)::text::date,
   due_handled = sqlc.narg(due_handled)::text::date,
-  remind_at = $8, done_at = $9, trashed = $10, today_order = $11
+  remind_at = $8, done_at = $9, trashed = $10, today_order = $11,
+  urgent = sqlc.narg(urgent)::boolean, important = sqlc.narg(important)::boolean
 where id = $1;
