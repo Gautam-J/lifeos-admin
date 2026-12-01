@@ -117,7 +117,7 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
       <ul aria-label="Checklist">
         <SortableList items={data?.checklist ?? []} id={(i) => i.id} onReorder={reorder} handle>
           {(item, drag) => (
-            <li ref={drag.ref} style={drag.style} className={`flex items-center border-b border-white/10 ${drag.dragging ? 'bg-bg3' : ''}`}>
+            <li ref={drag.ref} style={drag.style} className={`flex items-start border-b border-white/10 ${drag.dragging ? 'bg-bg3' : ''}`}>
               {/* a new item waits for its id before it can change */}
               <button
                 type="button"
@@ -157,18 +157,23 @@ export function Checklist({ todo, startAdding = false }: { todo: Todo; startAddi
         </SortableList>
       </ul>
       {adding ? (
-        <input
+        <textarea
           autoFocus
           aria-label="New checklist item"
+          rows={1}
           enterKeyHint="done"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            add()
+          }}
           onBlur={() => {
             add()
             setAdding(false)
           }}
-          className="h-11 w-full bg-transparent text-[16px] outline-none placeholder:text-grey1"
+          className="block w-full resize-none bg-transparent py-[11px] text-[16px] leading-[22px] outline-none placeholder:text-grey1 [field-sizing:content]"
           placeholder="New item"
         />
       ) : (
@@ -189,16 +194,22 @@ function Title({ item, onFocus, onRename }: { item: ChecklistItem; onFocus(): vo
     setDraft(null)
   }
   return (
-    <input
+    // a text area that grows, so a long item wraps instead of being cut off
+    <textarea
       aria-label={`Rename ${item.title}`}
       readOnly={item.id < 0}
+      rows={1}
       enterKeyHint="done"
       value={draft ?? item.title}
       onFocus={onFocus}
       onChange={(e) => setDraft(e.target.value)}
-      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        e.currentTarget.blur()
+      }}
       onBlur={save}
-      className={`h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none ${item.done ? 'text-grey0 line-through' : ''}`}
+      className={`min-w-0 flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-[22px] outline-none [field-sizing:content] ${item.done ? 'text-grey0 line-through' : ''}`}
     />
   )
 }
