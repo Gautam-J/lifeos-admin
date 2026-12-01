@@ -1,6 +1,6 @@
 # LifeOS admin: Eisenhower matrix (release 4) — design
 
-Status: for Gautam's review, 1 Dec 2026 (rev 2: two explicit flags, Someday out of Sort).
+Status: approved and live, 1 Dec 2026. Rev 3 (Gautam, after first use): Sort has a Next button and no auto-advance; its buttons sit at the bottom; a to-do with a When date is out of Sort and out of Schedule.
 Branch `feat/eisenhower`.
 
 ## Intent
@@ -258,3 +258,15 @@ values. The dashboard JSON change is committed in the `pi-infra` repo, not here.
 - Tile layout details within the Gruvbox theme.
 - Whether the Sort screen fetches one page of Unsorted to-dos or all of them (about 770
   rows is fine either way).
+
+## Rev 3 (Gautam, 1 Dec, after first use)
+
+- **No auto-advance.** Each flag tap on the Sort screen saves at once (a half-sorted to-do is saved
+  too). The to-do stays on screen until Gautam taps **Next**. Next on an unsorted to-do passes it for
+  this visit (it replaces Skip). The undo bar is gone: Gautam changes a flag by tapping its other
+  button, or clears it on the card.
+- **Thumb reach.** The flag control and Next sit in a bar fixed at the bottom of the screen; the + button
+  is hidden on Sort.
+- **Scheduled to-dos.** A to-do with a When date (`start_on` set, Today included) is decided already:
+  it is not in Sort (nor in the Unsorted count), and not in the Schedule list or tile. Do First,
+  Delegate and Delete still show it. Grafana's pie and median age follow the same rule (migration 00012).
