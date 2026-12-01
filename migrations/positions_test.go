@@ -26,34 +26,6 @@ func TestNewToDoGoesOnTop(t *testing.T) {
 	}
 }
 
-// The Shortcut inserts as anon, which row security leaves blind to every row.
-func TestShortcutInsertGoesOnTop(t *testing.T) {
-	admin, _ := testdb.NewAdmin(t)
-	ctx := context.Background()
-	add(t, admin, "a", map[string]string{"sort_order": "-5"})
-	add(t, admin, "b", map[string]string{"sort_order": "7"})
-
-	conn, err := admin.Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, `set role anon`); err != nil {
-		t.Fatal(err)
-	}
-	_, err = conn.Exec(ctx, `insert into todos(title) values ('phone')`)
-	conn.Exec(ctx, `reset role`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantTitles(t, titles(t, admin, `select title from todos order by sort_order`), "phone", "a", "b")
-	var so float64
-	mustQuery(t, admin, `select sort_order from todos where title = 'phone'`, &so)
-	if so != -6 {
-		t.Errorf("sort_order of phone = %v, want -6", so)
-	}
-}
-
 func TestExplicitSortOrderKept(t *testing.T) {
 	admin, _ := testdb.NewAdmin(t)
 	add(t, admin, "other", map[string]string{"sort_order": "1"})

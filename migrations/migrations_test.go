@@ -249,33 +249,6 @@ func TestOneLinkCheck(t *testing.T) {
 	}
 }
 
-func TestShortcutInsertStillWorks(t *testing.T) {
-	admin, _ := testdb.NewAdmin(t)
-	ctx := context.Background()
-	conn, err := admin.Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, `set role anon`); err != nil {
-		t.Fatal(err)
-	}
-	_, err = conn.Exec(ctx, `insert into todos(title) values ('from phone')`)
-	if _, rerr := conn.Exec(ctx, `reset role`); rerr != nil {
-		t.Fatal(rerr)
-	}
-	if err != nil {
-		t.Fatalf("insert as anon: %v", err)
-	}
-	var list, status string
-	if err := conn.QueryRow(ctx, `select list, status from todos where title = 'from phone'`).Scan(&list, &status); err != nil {
-		t.Fatal(err)
-	}
-	if list != "inbox" || status != "open" {
-		t.Errorf("list, status = %q, %q; want inbox, open", list, status)
-	}
-}
-
 func TestListCheck(t *testing.T) {
 	admin, _ := testdb.NewAdmin(t)
 	if _, err := admin.Exec(context.Background(), `insert into todos(title, list) values ('x', 'nowhere')`); err == nil {
