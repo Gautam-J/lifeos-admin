@@ -1,0 +1,64 @@
+package migrations_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/Gautam-J/lifeos-admin/internal/testdb"
+)
+
+func TestQuadrantGenerated(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	vals := []string{"true", "false", "null"}
+	for _, u := range vals {
+		for _, i := range vals {
+			mustExec(t, admin, `insert into todos (title, urgent, important) values ('`+u+`/`+i+`', `+u+`, `+i+`)`)
+		}
+	}
+	var got string
+	if err := admin.QueryRow(ctx, `select string_agg(title || '=' || coalesce(quadrant, '-'), ' ' order by id) from todos`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "true/true=do_first true/false=delegate true/null=- false/true=schedule false/false=delete false/null=- null/true=- null/false=- null/null=-"
+	if got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+	if _, err := admin.Exec(ctx, `update todos set quadrant = 'delete'`); err == nil {
+		t.Error("quadrant was writable")
+	}
+}
+
+func TestListSortAndQuadrant(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	for _, q := range []string{
+		`insert into todos (title, list, urgent, important, created_at) values
+		 ('half old', 'anytime', true, null, now() - interval '9 days'),
+		 ('half inbox', 'inbox', null, false, now() - interval '1 day'),
+		 ('inbox', 'inbox', null, null, now() - interval '2 days'),
+		 ('any old', 'anytime', null, null, now() - interval '8 days'),
+		 ('any new', 'anytime', null, null, now() - interval '3 days'),
+		 ('someday', 'someday', null, null, now() - interval '20 days'),
+		 ('sorted inbox', 'inbox', false, true, now() - interval '20 days'),
+		 ('sched someday', 'someday', false, true, now() - interval '5 days')`,
+		`insert into todos (title, list, status, done_at, urgent, important) values ('done', 'anytime', 'done', now(), false, true)`,
+		`insert into todos (title, list, trashed) values ('trashed', 'anytime', true)`,
+		`insert into todos (title, list, repeat_rule) values ('template', 'anytime', '{"x":1}')`,
+	} {
+		mustExec(t, admin, q)
+	}
+	get := func(fn string) string {
+		var got string
+		if err := admin.QueryRow(ctx, `select coalesce(string_agg(t.title, ', ' order by t.n), '') from (select title, row_number() over () n from `+fn+`) t`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got, want := get("lifeos_admin.list_sort()"), "half old, half inbox, inbox, any old, any new"; got != want {
+		t.Errorf("list_sort:\n got %s\nwant %s", got, want)
+	}
+	if got, want := get("lifeos_admin.list_quadrant('schedule')"), "sched someday, sorted inbox"; got != want {
+		t.Errorf("list_quadrant(schedule): got %s, want %s", got, want)
+	}
+}
