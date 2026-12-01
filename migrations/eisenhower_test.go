@@ -89,3 +89,20 @@ func TestScheduledLeavesSortAndSchedule(t *testing.T) {
 		t.Errorf("do_first = %q, want when do first", got)
 	}
 }
+
+// Same rights as the other list functions: the app and Claude's connector, nobody else.
+func TestEisenhowerFunctionRights(t *testing.T) {
+	admin, _ := testdb.NewAdmin(t)
+	ctx := context.Background()
+	for _, f := range []string{"lifeos_admin.list_quadrant(text)", "lifeos_admin.list_sort()"} {
+		for role, want := range map[string]bool{"anon": false, "authenticated": false, "lifeos_admin": true, "postgres": true} {
+			var has bool
+			if err := admin.QueryRow(ctx, `select has_function_privilege($1, $2, 'execute')`, role, f).Scan(&has); err != nil {
+				t.Fatal(err)
+			}
+			if has != want {
+				t.Errorf("%s execute %s = %v, want %v", role, f, has, want)
+			}
+		}
+	}
+}
