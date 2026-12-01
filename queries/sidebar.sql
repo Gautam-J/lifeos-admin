@@ -23,3 +23,7 @@ select count(*)::int from lifeos_admin.list_inbox();
 
 -- name: CountSort :one
 select count(*)::int from lifeos_admin.list_sort();
+
+-- name: CountDoneToday :one
+select count(*)::int from public.todos
+where status = 'done' and not trashed and (done_at at time zone 'Asia/Kolkata')::date = sqlc.arg(today)::text::date;

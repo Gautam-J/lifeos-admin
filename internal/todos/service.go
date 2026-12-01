@@ -39,12 +39,13 @@ type Area struct {
 }
 
 type Sidebar struct {
-	Areas    []Area    `json:"areas"`
-	Loose    []Project `json:"projects"`       // active projects without an area
-	Others   []Project `json:"other_projects"` // done or canceled: their to-dos still name them
-	Today    int       `json:"today"`
-	Inbox    int       `json:"inbox"`
-	Unsorted int       `json:"unsorted"` // the Sort list's length (Home's Matrix count)
+	Areas     []Area    `json:"areas"`
+	Loose     []Project `json:"projects"`       // active projects without an area
+	Others    []Project `json:"other_projects"` // done or canceled: their to-dos still name them
+	Today     int       `json:"today"`
+	Inbox     int       `json:"inbox"`
+	Unsorted  int       `json:"unsorted"`   // the Sort list's length (Home's Matrix count)
+	DoneToday int       `json:"done_today"` // done, not trashed, done_at on today (IST)
 }
 
 type ProjectTodos struct {
@@ -249,7 +250,11 @@ func (s *Service) Sidebar(ctx context.Context) (Sidebar, error) {
 	if err != nil {
 		return Sidebar{}, err
 	}
-	sb.Today, sb.Inbox, sb.Unsorted = int(today), int(inbox), int(unsorted)
+	done, err := s.q.CountDoneToday(ctx, Today(s.now()))
+	if err != nil {
+		return Sidebar{}, err
+	}
+	sb.Today, sb.Inbox, sb.Unsorted, sb.DoneToday = int(today), int(inbox), int(unsorted), int(done)
 	return sb, nil
 }
 
