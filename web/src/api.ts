@@ -3,7 +3,7 @@ import type { Action, Quadrant, RepeatActionType, RepeatInput, Target, Todo } fr
 // The shapes of internal/web/api.go.
 export type Project = { id: number; name: string; area_id: number | null; status: string; icon: string | null; icon_color: string | null }
 export type Area = { id: number; name: string; icon: string | null; icon_color: string | null; projects: Project[] }
-export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number; unsorted?: number }
+export type Sidebar = { areas: Area[]; projects: Project[]; other_projects: Project[]; today: number; inbox: number; unsorted?: number; done_today?: number }
 export type Matrix = { tiles: Record<Quadrant, { count: number; oldest: string | null }>; unsorted: number }
 export type ProjectPage = { project: Project; todos: Todo[]; repeating?: number } // repeating: the project page only
 export type AreaPage = { area: Area; todos: Todo[]; projects: ProjectPage[] }
