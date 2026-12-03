@@ -9,9 +9,12 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Gautam-J/lifeos-admin/internal/journal"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 )
 
@@ -19,7 +22,8 @@ import (
 const maxBody = 64 << 10
 
 type api struct {
-	todos *todos.Service
+	todos   *todos.Service
+	journal *journal.Client
 }
 
 func (a *api) routes(r chi.Router) {
@@ -43,6 +47,32 @@ func (a *api) routes(r chi.Router) {
 	r.Post("/api/todos/{id}/checklist", a.addItem)
 	r.Patch("/api/checklist/{id}", a.setItem)
 	r.Delete("/api/checklist/{id}", a.deleteItem)
+	r.Post("/api/journal/log", a.logJournal)
+}
+
+// logJournal adds the text to the Log of today's journal page in Outline.
+func (a *api) logJournal(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Text string `json:"text"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		writeError(w, http.StatusBadRequest, "text is empty")
+		return
+	}
+	if a.journal == nil {
+		writeError(w, http.StatusServiceUnavailable, "the journal is not set up")
+		return
+	}
+	url, line, err := a.journal.Log(r.Context(), time.Now(), body.Text)
+	if err != nil {
+		slog.Error("api: journal log", "err", err)
+		writeError(w, http.StatusBadGateway, "outline failed")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"url": url, "line": line})
 }
 
 // writeJSON answers with v. API data must not be cached by a browser or Cloudflare.

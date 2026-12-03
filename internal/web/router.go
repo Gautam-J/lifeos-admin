@@ -11,6 +11,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/journal"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 )
 
@@ -23,6 +24,8 @@ type Deps struct {
 	Todos  *todos.Service
 	// HookKey signs the links of the buttons of a reminder.
 	HookKey []byte
+	// Journal writes to Outline; nil when no Outline token is set.
+	Journal *journal.Client
 }
 
 // NewRouter returns the handler of the service. Cloudflare Access guards
@@ -33,7 +36,7 @@ func NewRouter(d Deps) http.Handler {
 	outer.Handle("/hook/r/{id}/{action}", reminderHook(d.HookKey, d.Todos))
 	r := chi.NewRouter()
 	r.Get("/api/events", d.Events.ServeHTTP)
-	(&api{todos: d.Todos}).routes(r)
+	(&api{todos: d.Todos, journal: d.Journal}).routes(r)
 	r.Handle("/api/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	}))

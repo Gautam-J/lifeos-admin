@@ -26,6 +26,7 @@ import (
 	"github.com/Gautam-J/lifeos-admin/internal/backfill"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
 	"github.com/Gautam-J/lifeos-admin/internal/hook"
+	"github.com/Gautam-J/lifeos-admin/internal/journal"
 	"github.com/Gautam-J/lifeos-admin/internal/reminders"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 	"github.com/Gautam-J/lifeos-admin/internal/web"
@@ -103,6 +104,16 @@ func envOr(name, def string) string {
 	return def
 }
 
+// journalClient returns the Outline client of the journal, or nil when
+// LIFEOS_OUTLINE_TOKEN is not set: then the journal endpoint answers 503.
+func journalClient() *journal.Client {
+	token := os.Getenv("LIFEOS_OUTLINE_TOKEN")
+	if token == "" {
+		return nil
+	}
+	return &journal.Client{URL: envOr("LIFEOS_OUTLINE_URL", "http://127.0.0.1:8500"), Token: token}
+}
+
 func serve() error {
 	env, err := requireEnv(os.Getenv, "LIFEOS_DATABASE_URL", "CF_ACCESS_TEAM", "LIFEOS_AUD", "LIFEOS_NTFY_TOKEN", "LIFEOS_HOOK_KEY")
 	if err != nil {
@@ -158,6 +169,7 @@ func serve() error {
 		Events:  hub,
 		Todos:   svc,
 		HookKey: hookKey,
+		Journal: journalClient(),
 	})
 
 	listener, err := net.Listen("tcp", listenAddr)
