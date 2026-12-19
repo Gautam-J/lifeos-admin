@@ -25,6 +25,7 @@ import (
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/backfill"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/habits"
 	"github.com/Gautam-J/lifeos-admin/internal/hook"
 	"github.com/Gautam-J/lifeos-admin/internal/journal"
 	"github.com/Gautam-J/lifeos-admin/internal/reminders"
@@ -170,6 +171,7 @@ func serve() error {
 		Todos:   svc,
 		HookKey: hookKey,
 		Journal: journalClient(),
+		Habits:  habits.NewService(pool, time.Now),
 	})
 
 	listener, err := net.Listen("tcp", listenAddr)

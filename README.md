@@ -211,6 +211,27 @@ binary back and start it. `migrate down` restores an empty `areas.emoji`
 column; it does not bring back the emoji in the names or the cleared reminder
 times: restore from the backup of step 2 for those.
 
+## Habits go-live runbook
+
+Migration 00018 and the Habits screens. From the repository, after `make test`
+passes on the branch, with the same subshell pattern as release 2 (never type
+the live URL):
+
+1. **Backup.** `docker exec supabase-db pg_dump -U supabase_admin -d postgres -n public -n lifeos_admin --no-owner -Fc > ~/backups/lifeos-before-habits-$(date +%F).dump`,
+   and `cp /usr/local/bin/lifeos-admin ~/backups/lifeos-admin-before-habits`.
+2. **Build.** `make build`.
+3. **Migrate.** `( set -a; . deploy/.env; set +a; bin/lifeos-admin migrate --live )`
+   prints `applied 18`. The old binary keeps working after it: the migration
+   only adds rights, policies and triggers.
+4. **Install and restart.** `make install`, then `sudo systemctl restart lifeos-admin`.
+5. **Smoke checks.** `journalctl -u lifeos-admin -n 50 --no-pager` shows
+   `lifeos-admin is listening` and no `ERROR`; on the phone, Home shows
+   Habits, and ticking one there shows up in
+   `select * from habit_logs where source = 'lifeos-admin'`.
+
+To go back: `migrate down --live` once, put the old binary back and restart.
+Logs the app wrote stay in `habit_logs`.
+
 ## Spike (2026-11-29)
 
 Gautam runs these on his iPhone.

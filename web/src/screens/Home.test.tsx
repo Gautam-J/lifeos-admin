@@ -4,14 +4,19 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { getSidebar } from '../api'
+import { getHabits, getSidebar, type Habit } from '../api'
 import Home from './Home'
 
-vi.mock('../api', async (orig) => ({ ...(await orig<typeof import('../api')>()), getSidebar: vi.fn() }))
+vi.mock('../api', async (orig) => ({ ...(await orig<typeof import('../api')>()), getSidebar: vi.fn(), getHabits: vi.fn() }))
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 async function renderHome(today: number, inbox: number) {
   vi.mocked(getSidebar).mockResolvedValue({ areas: [], projects: [], other_projects: [], today, inbox, unsorted: 4 })
+  const habit = (id: number, active: boolean, today: Habit['today']): Habit => ({
+    id, name: `h${id}`, active, created_at: '2026-12-01T00:00:00Z', today, streak: 0, best: 0, total: 0, last_done: null, recent: [],
+  })
+  // Left today: only the active habit not logged (not the done one, not the archived one).
+  vi.mocked(getHabits).mockResolvedValue({ today: '2026-12-19', habits: [habit(1, true, null), habit(2, true, 'done'), habit(3, false, null)] })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const el = document.body.appendChild(document.createElement('div'))
   act(() =>
@@ -34,6 +39,7 @@ describe('Home counts', () => {
     await vi.waitFor(() => expect(link('inbox').textContent).toBe('Inbox5'))
     expect(link('today').textContent).toBe('Today3')
     expect(link('matrix').textContent).toBe('Matrix4')
+    await vi.waitFor(() => expect(link('habits').textContent).toBe('Habits1'))
   })
 
   it('shows no Inbox number when it is empty', async () => {

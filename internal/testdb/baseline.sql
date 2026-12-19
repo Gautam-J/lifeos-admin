@@ -1,5 +1,7 @@
 -- Schema of the live public.areas, projects, todos (pg_dump -s, Postgres 17.6)
--- as of 2026-11-29. Test databases start from it, then every migration runs.
+-- as of 2026-11-29, and of public.habits and habit_logs (added 2026-12-19,
+-- as they were before migration 00017). Test databases start from it, then
+-- every migration runs.
 -- Removed from the dump: \restrict lines, OWNER TO, and grants to roles that
 -- do not exist on the test server (postgres, service_role, grafana_reader).
 
@@ -294,3 +296,79 @@ GRANT ALL ON TABLE public.todos TO authenticated;
 
 GRANT ALL ON SEQUENCE public.todos_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.todos_id_seq TO authenticated;
+
+--
+-- public.habits and public.habit_logs: one row per habit, one log per habit
+-- and day. The app had no rights on them before migration 00018.
+--
+
+CREATE TABLE public.habits (
+    id bigint NOT NULL,
+    name text NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    source text DEFAULT 'shortcut'::text NOT NULL,
+    source_key text DEFAULT (gen_random_uuid())::text NOT NULL,
+    attrs jsonb DEFAULT '{}'::jsonb NOT NULL
+);
+
+ALTER TABLE public.habits ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.habits_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+CREATE TABLE public.habit_logs (
+    id bigint NOT NULL,
+    habit_id bigint NOT NULL,
+    logged_on date DEFAULT ((now() AT TIME ZONE 'Asia/Kolkata'::text))::date NOT NULL,
+    status text DEFAULT 'done'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    source text DEFAULT 'shortcut'::text NOT NULL,
+    source_key text DEFAULT (gen_random_uuid())::text NOT NULL,
+    attrs jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT habit_logs_status_check CHECK ((status = ANY (ARRAY['done'::text, 'skipped'::text])))
+);
+
+ALTER TABLE public.habit_logs ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.habit_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+ALTER TABLE ONLY public.habits
+    ADD CONSTRAINT habits_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.habits
+    ADD CONSTRAINT habits_name_key UNIQUE (name);
+ALTER TABLE ONLY public.habits
+    ADD CONSTRAINT habits_source_source_key_key UNIQUE (source, source_key);
+ALTER TABLE ONLY public.habit_logs
+    ADD CONSTRAINT habit_logs_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.habit_logs
+    ADD CONSTRAINT habit_logs_source_source_key_key UNIQUE (source, source_key);
+ALTER TABLE ONLY public.habit_logs
+    ADD CONSTRAINT habit_logs_habit_id_logged_on_key UNIQUE (habit_id, logged_on);
+ALTER TABLE ONLY public.habit_logs
+    ADD CONSTRAINT habit_logs_habit_id_fkey FOREIGN KEY (habit_id) REFERENCES public.habits(id) ON DELETE CASCADE;
+
+ALTER TABLE public.habits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.habit_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY phone_insert ON public.habit_logs FOR INSERT TO anon WITH CHECK (true);
+
+GRANT ALL ON TABLE public.habits TO anon;
+GRANT ALL ON TABLE public.habits TO authenticated;
+GRANT ALL ON SEQUENCE public.habits_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.habits_id_seq TO authenticated;
+GRANT ALL ON TABLE public.habit_logs TO anon;
+GRANT ALL ON TABLE public.habit_logs TO authenticated;
+GRANT ALL ON SEQUENCE public.habit_logs_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.habit_logs_id_seq TO authenticated;

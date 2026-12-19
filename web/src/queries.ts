@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
-import { ApiError, getArea, getList, getMatrix, getProject, getSidebar, getTodo, search, type ListKey } from './api'
+import { ApiError, getArea, getHabit, getHabits, getList, getMatrix, getProject, getSidebar, getTodo, search, type ListKey } from './api'
 import { showToast } from './components/Toast'
 
 let lastRefreshToast = -Infinity
@@ -41,3 +41,5 @@ export const areaQuery = (id: number) => queryOptions({ queryKey: ['area', id], 
 export const projectQuery = (id: number) => queryOptions({ queryKey: ['project', id], queryFn: () => getProject(id) })
 export const todoQuery = (id: number) => queryOptions({ queryKey: ['todo', id], queryFn: () => getTodo(id) })
 export const searchQuery = (q: string) => queryOptions({ queryKey: ['search', q], queryFn: () => search(q) })
+export const habitsQuery = () => queryOptions({ queryKey: ['habits'], queryFn: getHabits })
+export const habitQuery = (id: number) => queryOptions({ queryKey: ['habit', id], queryFn: () => getHabit(id) })

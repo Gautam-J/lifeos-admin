@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Gautam-J/lifeos-admin/internal/habits"
 	"github.com/Gautam-J/lifeos-admin/internal/journal"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
 )
@@ -24,6 +25,7 @@ const maxBody = 64 << 10
 type api struct {
 	todos   *todos.Service
 	journal *journal.Client
+	habits  *habits.Service
 }
 
 func (a *api) routes(r chi.Router) {
@@ -48,6 +50,12 @@ func (a *api) routes(r chi.Router) {
 	r.Patch("/api/checklist/{id}", a.setItem)
 	r.Delete("/api/checklist/{id}", a.deleteItem)
 	r.Post("/api/journal/log", a.logJournal)
+	r.Get("/api/habits", a.listHabits)
+	r.Post("/api/habits", a.createHabit)
+	r.Get("/api/habits/{id}", a.getHabit)
+	r.Post("/api/habits/{id}/actions", a.actHabit)
+	r.Put("/api/habits/{id}/days/{day}", a.setHabitDay)
+	r.Delete("/api/habits/{id}/days/{day}", a.setHabitDay)
 }
 
 // logJournal adds the text to the Log of today's journal page in Outline.
@@ -93,10 +101,12 @@ func writeError(w http.ResponseWriter, status int, message string) {
 // the text of an unexpected one.
 func fail(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, todos.ErrInvalid):
+	case errors.Is(err, todos.ErrInvalid), errors.Is(err, habits.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, todos.ErrNotFound):
+	case errors.Is(err, todos.ErrNotFound), errors.Is(err, habits.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, habits.ErrConflict):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, todos.ErrNotEmpty):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, context.Canceled): // the client went away

@@ -22,6 +22,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/habits"
 	"github.com/Gautam-J/lifeos-admin/internal/testaccess"
 	"github.com/Gautam-J/lifeos-admin/internal/testdb"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
@@ -128,6 +129,7 @@ func TestServe(t *testing.T) {
 		Static: webui.Dist(),
 		Events: hub,
 		Todos:  todos.NewService(app, time.Now),
+		Habits: habits.NewService(app, time.Now),
 	})
 	// The helper is only here, never in the production router.
 	mux := http.NewServeMux()

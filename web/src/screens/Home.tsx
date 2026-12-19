@@ -5,13 +5,14 @@ import { Link, NavLink } from 'react-router'
 import type { ListName, Project } from '../api'
 import { askBadge, canAskBadge } from '../badge'
 import { AddButton } from '../components/AddButton'
+import { HabitsIcon } from '../components/HabitsIcon'
 import { LIST_TITLES, ListIcon } from '../components/ListIcon'
 import { MatrixIcon } from './Matrix'
 import { NewMenu } from '../components/NewMenu'
 import { PlaceIcon } from '../components/PlaceIcon'
 import { SortableList } from '../components/Sortable'
 import { primeKeyboard } from '../keyboard'
-import { sidebarQuery } from '../queries'
+import { habitsQuery, sidebarQuery } from '../queries'
 import { useReorder } from '../useReorder'
 
 const GROUPS: ListName[][] = [['inbox'], ['today', 'upcoming', 'anytime', 'someday'], ['logbook', 'trash']]
@@ -33,6 +34,9 @@ function ProjectRow({ p }: { p: Project }) {
 
 export default function Home() {
   const { data } = useQuery(sidebarQuery())
+  const { data: habits } = useQuery(habitsQuery())
+  // The active habits not logged today.
+  const habitsLeft = habits?.habits.filter((h) => h.active && h.today === null).length
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
   const [adding, setAdding] = useState(false)
   const [askable, setAskable] = useState(canAskBadge)
@@ -74,6 +78,15 @@ export default function Home() {
                   <MatrixIcon size={24} />
                   <span className="flex-1 font-semibold">Matrix</span>
                   {!!data?.unsorted && <span className="text-grey1">{data.unsorted}</span>}
+                </NavLink>
+              </li>
+            )}
+            {group.includes('someday') && (
+              <li>
+                <NavLink to="/habits" className={`${row} gap-1.5`}>
+                  <HabitsIcon size={24} />
+                  <span className="flex-1 font-semibold">Habits</span>
+                  {!!habitsLeft && <span className="text-grey1">{habitsLeft}</span>}
                 </NavLink>
               </li>
             )}
