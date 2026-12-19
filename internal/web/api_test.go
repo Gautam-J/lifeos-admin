@@ -15,6 +15,7 @@ import (
 
 	"github.com/Gautam-J/lifeos-admin/internal/access"
 	"github.com/Gautam-J/lifeos-admin/internal/events"
+	"github.com/Gautam-J/lifeos-admin/internal/habits"
 	"github.com/Gautam-J/lifeos-admin/internal/testaccess"
 	"github.com/Gautam-J/lifeos-admin/internal/testdb"
 	"github.com/Gautam-J/lifeos-admin/internal/todos"
@@ -40,6 +41,7 @@ func newAPI(t *testing.T) *apiEnv {
 		Static: fstest.MapFS{"index.html": {Data: []byte("x")}},
 		Events: events.NewHub(time.Hour),
 		Todos:  todos.NewService(app, func() time.Time { return apiNow }),
+		Habits: habits.NewService(app, func() time.Time { return apiNow }),
 	})
 	return &apiEnv{h: h, token: ta.Token(), admin: admin, app: app}
 }

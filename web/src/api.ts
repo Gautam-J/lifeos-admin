@@ -92,3 +92,30 @@ export const createProject = async (name: string, areaId: number | null) =>
   (await call<{ project: Project }>('POST', '/api/projects', { name, area_id: areaId })).project
 export const actProject = async (id: number, action: PlaceAction) =>
   (await call<{ project: Project }>('POST', `/api/projects/${id}/actions`, action)).project
+
+// The habit tracker (internal/habits). Days are IST dates, "YYYY-MM-DD".
+export type HabitStatus = 'done' | 'skipped'
+export type Habit = {
+  id: number
+  name: string
+  active: boolean // false: archived
+  created_at: string
+  today: HabitStatus | null
+  streak: number
+  best: number
+  total: number
+  last_done: string | null
+  recent: (HabitStatus | '')[] // the last 7 days, oldest first
+}
+export type HabitDay = { on: string; status: HabitStatus }
+export type HabitsOverview = { today: string; habits: Habit[] }
+export type HabitDetail = { today: string; habit: Habit; days: HabitDay[] } // days: newest first
+export type HabitAction = { type: 'rename'; value: string } | { type: 'archive' | 'restore' }
+export const getHabits = () => call<HabitsOverview>('GET', '/api/habits')
+export const getHabit = (id: number) => call<HabitDetail>('GET', `/api/habits/${id}`)
+export const createHabit = async (name: string) => (await call<{ habit: Habit }>('POST', '/api/habits', { name })).habit
+export const actHabit = async (id: number, action: HabitAction) =>
+  (await call<{ habit: Habit }>('POST', `/api/habits/${id}/actions`, action)).habit
+// status null clears the day.
+export const setHabitDay = async (id: number, day: string, status: HabitStatus | null) =>
+  (await (status ? call<{ habit: Habit }>('PUT', `/api/habits/${id}/days/${day}`, { status }) : call<{ habit: Habit }>('DELETE', `/api/habits/${id}/days/${day}`))).habit

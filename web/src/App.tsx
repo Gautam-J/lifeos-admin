@@ -10,6 +10,8 @@ import { useLiveRefresh } from './events'
 import { KeyboardProxy } from './keyboard'
 import { sidebarQuery } from './queries'
 import AreaScreen from './screens/AreaScreen'
+import HabitScreen from './screens/HabitScreen'
+import Habits from './screens/Habits'
 import Home from './screens/Home'
 import ListScreen from './screens/ListScreen'
 import Repeating from './screens/Repeating'
@@ -80,6 +82,8 @@ export default function App() {
           <Route path="matrix" element={<Matrix />} />
           <Route path="matrix/sort" element={<Sort />} />
           <Route path="matrix/:q" element={<ByQuadrant />} />
+          <Route path="habits" element={<Habits />} />
+          <Route path="habits/:id" element={<ById screen={HabitScreen} />} />
           <Route path="search" element={<Search />} />
           <Route path="t/:id" element={<ById screen={TodoLink} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
